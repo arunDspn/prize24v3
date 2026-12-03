@@ -1,0 +1,25 @@
+{
+  "dashboard": {
+    "title": "Beranda",
+    "welcome": "Selamat datang di aplikasi!",
+    "subtitle": "Anda sudah masuk.",
+    "logoutButton": "Keluar",
+    "currentLocale": "Bahasa Saat Ini"
+  },
+  "settings": {
+    "title": "Pengaturan",
+    "language": "Bahasa",
+    "languageEn": "English",
+    "languageId": "Bahasa Indonesia",
+    "theme": "Tema",
+    "themeDefault": "Default sistem",
+    "notifications": "Notifikasi",
+    "notificationsSubtitle": "Kelola preferensi notifikasi",
+    "about": "Tentang"
+  },
+  "profile": {
+    "title": "Profil",
+    "editProfile": "Edit Profil",
+    "accountSettings": "Pengaturan Akun"
+  }
+}

@@ -1,0 +1,119 @@
+# FRD-09: White-label Configuration & Owner Provisioning
+
+**Project:** P24  
+**Version:** 1.0 — 2026-12-01  
+**Status:** Complete review draft — deployment/recovery defaults proposed  
+**Platform:** Flutter + Firebase  
+**Dependencies:** FRD-01, FRD-05, FRD-07, FRD-08, FRD-10
+
+## 1. Purpose and Source
+
+Specify branded-app identity, single-Owner initialization, isolation, configuration change and controlled handover. Confirmed baseline: KB v3.6 §§1–3. The [decision register](P24_Pending_FRDs_Conflicts_and_Decisions.md) distinguishes confirmed requirements from proposed architecture and operations. This is a functional contract; build commands, IAM, signing and physical schema belong in the TDD/runbooks.
+
+## 2. Confirmed Requirements
+
+- One branded application per business Owner, reused Flutter codebase, multiple shops inside that app.
+- Exactly one active Owner per operational deployment, provisioned through protected Firestore role/admin configuration.
+- Google/Apple authenticated UID identifies the intended Owner. Ordinary clients cannot self-assign/replace Owner.
+- Owner/Staff/Customer resources and permissions never leak across branded applications.
+- Owner can manage only their application. No centralized Super Admin product portal is required by this FRD.
+- Role changes and configuration actions that affect business operation are audited under FRD-07.
+
+## 3. Functional Requirements
+
+### WLB-FR-001 — Brand Identity
+
+Deployment identifies the business and serves its shops, customers, libraries and messaging configuration. Brand configuration must be resolved before the client uses privileged business APIs. A runtime business name or client-supplied tenant ID never establishes authorization.
+
+Proposed required configuration (P-01/P-25): immutable brand/deployment ID, business display name, app display name, logo/icon assets, theme, Android application ID/iOS bundle ID, intended Firebase environment mapping, store/support contact and privacy/deletion URLs. No private signing keys or service credentials in runtime public configuration.
+
+### WLB-FR-002 — Protected Owner Initialization
+
+Trusted operator verifies intended business/Owner and authenticated UID, then provisions the protected Owner role. No public registration becomes Owner automatically, including the first user to sign in.
+
+An unprovisioned environment must not grant fallback Owner access. It is not an operational branded release until Owner provisioning and isolation checks pass. Failure leaves provisioning incomplete, without a partially published Owner grant.
+
+### WLB-FR-003 — Single Owner Invariant
+
+Trusted provisioning/replacement must prevent two active Owner UIDs. Ordinary Owner management controls cannot grant another Owner. Authoritative role checks on every protected operation prevent a previous Owner from retaining authority through a cached token/UI.
+
+Exactly-one applies to an active operational deployment; a newly configured, suspended or decommissioned environment can be inaccessible while controlled provisioning/recovery is in progress. That state never enables public self-provisioning.
+
+### WLB-FR-004 — Isolation
+
+Users/roles, shops, invitations, QR lookups, bills, check-ins, library/inventory, rewards, follows, FCM identities, audit queries and exports resolve within the authorized deployment. Passing another brand's identifiers must never authorize access.
+
+Do not infer that Google/Apple identity in Brand A grants any role, profile or reward in Brand B. Exact Firebase-project/identity topology remains P-01. Even separate projects require runtime/build mapping checks; separate branding is not a security control.
+
+### WLB-FR-005 — Configuration Changes
+
+Keep immutable brand/shop/business entity IDs. Cosmetic changes must not reset loyalty, rewards or identity. Client cannot edit role grants, backend endpoints or security policy through branding settings.
+
+Proposed P-25: brand changes are applied by trusted provisioning/release operators for MVP, with validation/versioning/audit; no new Owner branding dashboard. Runtime display fields and build-time package/assets/signing settings are distinguished in the TDD.
+
+## 4. Proposed Deployment Pattern (P-01) — Not Approved
+
+| Area | Proposed default |
+|---|---|
+| Production isolation | Separate Firebase project per branded business |
+| Non-production | Separate dev/staging environment mapping; never route test clients to production implicitly |
+| Project/store ownership | Client-owned Firebase/cloud and developer accounts where feasible; vendor delegated access |
+| App identifiers | Unique package/bundle IDs per brand and environment where required |
+| Messaging | Brand Firebase sender identity, per-shop topics, correct installation registration |
+| Release configuration | Versioned manifest checked against package/bundle ID, project mapping, assets and environment |
+| Secret handling | Trusted build/deployment storage; credentials/signing material excluded from client-readable config |
+
+A shared-project tenancy design is an alternative requiring explicit approval and a complete isolation/identity/messaging/export design before release. P-01 is not settled merely by this proposal.
+
+## 5. Proposed Owner Recovery / Transfer (P-23) — Not Approved
+
+1. Trusted operator receives a recovery/transfer request and verifies business ownership through a documented support process. Possession of an email/UID alone is insufficient.
+2. Identify/authenticate replacement UID and deployment. Review any existing Staff/Customer associations; never merge another person's history.
+3. Record reason, verified request reference, operator and planned disposition of outgoing access. Require explicit scope before granting access.
+4. Perform one controlled Owner replacement: remove outgoing Owner authority and grant replacement authority consistently, maintaining no two active Owners. Required audit is durable.
+5. Deny outgoing privileged actions immediately, revoke/refresh relevant sessions/claims and route clients to current role state.
+6. Proposed default: suspend outgoing account pending review, revoke any replacement Staff assignments and set replacement role Owner. Do not automatically turn the outgoing Owner into active Staff/Customer with access to retained business records. Final account disposition is coordinated with FRD-10.
+7. Validate recovery, notify through the approved support process, and record completion. The documentation task does not authorize sending notifications or transferring a real account.
+
+Retries return the same transfer result; a failure cannot leave two Owners or an unaudited active replacement. Emergency access, recovery proof, operator approval separation and support response targets require operational sign-off. No Owner transfer UI for ordinary clients is proposed for MVP.
+
+## 6. Proposed Provisioning Lifecycle (P-01/P-23/P-24)
+
+| State | Meaning and transition |
+|---|---|
+| Draft | Brand manifest incomplete; no production operations |
+| Configured | Required assets/environment mapping validated |
+| Owner provisioned | Intended UID granted protected single-Owner role |
+| Ready for release | Isolation/role tests, support/privacy links and release configuration reviewed |
+| Active | Published business application available |
+| Suspended | Privileged mutations blocked under approved operational policy; preserve data |
+| Decommissioned | New operations stopped; data/export/backup handling follows approved FRD-10 policy |
+
+Publishing accounts, store review, signing, DNS/App Links and release rollback are implementation/runbook work. This draft does not claim current store-policy compliance or guaranteed approval. Existing external policy links in the KB were not revalidated by this local requirements edit.
+
+## 7. Audit and Data Contract
+
+Logical protected records: brand identity, environment mapping/config version, Owner UID, provisioning state, trusted operator actions and transfer request/result. Store creator/actor, before/after approved fields, reason, server timestamp, request ID and affected deployment.
+
+Events include proposed `BRAND_CONFIG_CHANGED`, `OWNER_ROLE_PROVISIONED`, `OWNER_ROLE_TRANSFERRED`, and deployment suspension/decommissioning. Exact code names follow the TDD event catalog. Never audit signing keys, passwords, invite tokens or service-account credentials.
+
+## 8. Acceptance Criteria
+
+| ID | Scenario and expected behavior | Status |
+|---|---|---|
+| WLB-AC-001 | First public sign-in cannot claim Owner | Confirmed |
+| WLB-AC-002 | Only trusted provisioning establishes Owner | Confirmed |
+| WLB-AC-003 | Operational deployment has one active Owner, including concurrent provisioning | Confirmed invariant |
+| WLB-AC-004 | Brand A account cannot access Brand B resources, topics via business APIs, exports or roles | Required isolation; topics are not confidential groups |
+| WLB-AC-005 | Owner access cannot be changed via profile/branding client writes | Required authorization |
+| WLB-AC-006 | Build/environment mapping mismatch blocks proposed release gate | Proposed P-01 |
+| WLB-AC-007 | Recovery removes old privilege and grants one replacement with durable audit | Proposed P-23 |
+| WLB-AC-008 | Retried transfer cannot duplicate grants or alter prior audit | Proposed P-23 |
+| WLB-AC-009 | Branding updates preserve shop/customer/reward identifiers | Required history integrity |
+| WLB-AC-010 | Suspension/decommissioning respects approved data and outstanding-reward policy | Proposed P-24 |
+
+## 9. Review Gates and Exclusions
+
+P-01 must settle project/store ownership and isolation. P-23 must settle recovery proof, trusted operators and outgoing-account disposition. P-24 must settle closure/retention. Exact brand assets, support contacts, release owners and environment values are deployment inputs, not invented defaults.
+
+Excludes SaaS billing, central multi-tenant control portal, automated store publishing implementation and multi-Owner support. Do not publish, provision, transfer or delete any live resource as part of approving this draft.

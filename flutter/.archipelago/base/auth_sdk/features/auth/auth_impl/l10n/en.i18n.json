@@ -1,0 +1,64 @@
+{
+  "login": {
+    "title": "Sign In",
+    "subtitle": "Welcome back! Please sign in to continue.",
+    "emailLabel": "Email",
+    "emailHint": "Enter your email",
+    "passwordLabel": "Password",
+    "passwordHint": "Enter your password",
+    "forgotPassword": "Forgot Password?",
+    "button": "Sign In",
+    "noAccount": "Don't have an account?",
+    "signUp": "Sign Up",
+    "phoneSignIn": "Sign in with phone number"
+  },
+  "register": {
+    "title": "Create Account",
+    "subtitle": "Sign up to get started.",
+    "nameLabel": "Full Name",
+    "nameHint": "Enter your full name",
+    "emailLabel": "Email",
+    "emailHint": "Enter your email",
+    "passwordLabel": "Password",
+    "passwordHint": "Create a password",
+    "confirmPasswordLabel": "Confirm Password",
+    "confirmPasswordHint": "Confirm your password",
+    "button": "Create Account",
+    "hasAccount": "Already have an account?",
+    "signIn": "Sign In"
+  },
+  "validation": {
+    "emailRequired": "Email is required",
+    "emailInvalid": "Please enter a valid email",
+    "passwordRequired": "Password is required",
+    "passwordTooShort": "Password must be at least 8 characters",
+    "passwordMismatch": "Passwords do not match",
+    "nameRequired": "Name is required"
+  },
+  "phone": {
+    "appBarTitle": "Phone Sign In",
+    "title": "Sign in with your phone",
+    "subtitle": "We will text you a 6-digit code.",
+    "phoneLabel": "Phone number",
+    "phoneHint": "+15555550123",
+    "sendCode": "Send code"
+  },
+  "otp": {
+    "appBarTitle": "Verify Phone",
+    "title": "Enter the code",
+    "subtitle": "We sent a 6-digit code to $phoneNumber.",
+    "semanticLabel": "6-digit verification code",
+    "verify": "Verify",
+    "resend": "Resend code",
+    "resendInPrefix": "Resend code in ",
+    "resendInSuffix": "s"
+  },
+  "otpErrors": {
+    "invalidPhoneNumber": "Enter the number with its country code, for example +15555550123.",
+    "rateLimited": "Too many requests. Wait a moment, then try again.",
+    "expired": "This code has expired. Request a new one.",
+    "incorrectCode": "This code is not correct. Check it and try again.",
+    "networkError": "Could not reach the server. Check your connection and try again.",
+    "tooManyAttempts": "Too many wrong codes. Request a new code."
+  }
+}

@@ -1,0 +1,36 @@
+{
+  "brick": "storage_sdk",
+  "version": "3.1.12",
+  "vars": {
+    "androidPreferencesBackend": "dataStore",
+    "iosKeychainAccessibility": "first_unlock",
+    "iosUseSecureEnclave": true,
+    "isForMonorepo": true,
+    "useLegacyAndroidPreferences": false
+  },
+  "dirs": [
+    "infrastructure/storage_sdk_api",
+    "infrastructure/storage_sdk_shared_preferences"
+  ],
+  "files": {
+    "infrastructure/storage_sdk_api/README.md": "2d39699",
+    "infrastructure/storage_sdk_api/lib/src/app_storage.dart": "a4d23332",
+    "infrastructure/storage_sdk_api/lib/src/secure_storage_hardening.dart": "850062cb",
+    "infrastructure/storage_sdk_api/lib/src/storage_provider.dart": "9afb9764",
+    "infrastructure/storage_sdk_api/lib/storage_sdk_api.dart": "3f509ccd",
+    "infrastructure/storage_sdk_api/pubspec.yaml": "a60963bd",
+    "infrastructure/storage_sdk_shared_preferences/README.md": "c1fda7d6",
+    "infrastructure/storage_sdk_shared_preferences/lib/src/di/injector.dart": "46ddce31",
+    "infrastructure/storage_sdk_shared_preferences/lib/src/di/register_module.dart": "585c0917",
+    "infrastructure/storage_sdk_shared_preferences/lib/src/secure_app_storage.dart": "4300fe5b",
+    "infrastructure/storage_sdk_shared_preferences/lib/src/shared_preferences_app_storage.dart": "47f03541",
+    "infrastructure/storage_sdk_shared_preferences/lib/src/shared_preferences_storage_provider.dart": "d92b3847",
+    "infrastructure/storage_sdk_shared_preferences/lib/src/testing/storage_sdk_shared_preferences_test_prerequisite.dart": "700763cd",
+    "infrastructure/storage_sdk_shared_preferences/lib/storage_sdk_shared_preferences.dart": "f98df57c",
+    "infrastructure/storage_sdk_shared_preferences/lib/testing.dart": "7cc9631f",
+    "infrastructure/storage_sdk_shared_preferences/pubspec.yaml": "d7999316",
+    "infrastructure/storage_sdk_shared_preferences/test/src/secure_app_storage_test.dart": "e8ed70fa",
+    "infrastructure/storage_sdk_shared_preferences/test/src/shared_preferences_app_storage_test.dart": "ae69db71",
+    "infrastructure/storage_sdk_shared_preferences/test/testing/storage_sdk_shared_preferences_test_prerequisite_test.dart": "a0c6d6ae"
+  }
+}

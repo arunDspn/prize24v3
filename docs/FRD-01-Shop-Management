@@ -1,0 +1,328 @@
+# FRD-01: Shop Management
+
+**Project:** P24  
+**Version:** 1.2  
+**Domain:** Shop Management  
+**Platform:** Flutter + Firebase  
+**Status:** Reconciled review draft — confirmed baseline and proposed completion rules  
+**Dependencies:** Authentication & Roles, Gift & Rewards, Streak & Check-in, Audit Logging
+
+### Reconciliation — 2026-12-01
+
+Confirmed behavior is reconciled with the consolidated KB v3.6. Recommendations remain proposals. The [decision register](P24_Pending_FRDs_Conflicts_and_Decisions.md) owns outstanding business choices and their source/status; no unanswered choice is approved by this edit. Physical collection names and event aliases below are illustrative pending the TDD.
+
+## 1. Purpose
+
+The Shop Management domain allows the single Owner of a white-label P24 application to create and manage shops, connect each shop to an entire application-owned Gift Library, and control which shops individual Staff members are authorized to operate.
+
+The domain also provides Shop List entry points for customer streak scanning.
+
+## 2. Confirmed Business Requirements
+
+1. Each white-label application has one Owner.
+2. Owner privileges are assigned through an authorized Firestore administration process.
+3. The Owner can create and manage multiple shops.
+4. The Owner can connect a shop to the entire Gift Library.
+5. The Owner can manage Staff and their assigned shops.
+6. Staff can see only shops assigned to them.
+7. Staff can scan customers for streak check-ins only in their assigned shops.
+8. Staff cannot create, edit, or manage shops.
+9. Shop check-ins and related records must retain their historical shop identity.
+
+## 3. Functional Requirements
+
+### SHOP-FR-001 — Owner Shop List
+
+The Owner shall be able to:
+
+- View shops belonging to the current application.
+- Open a shop's details.
+- Create new shops.
+- Edit existing shops.
+- Configure the shop's Gift Library connection.
+- Access the shop's streak scanner.
+- Manage Staff-to-shop assignments through the authorized management interface.
+
+Each shop shall have a unique and stable `shopId`.
+
+### SHOP-FR-002 — Create Shop
+
+Only the Owner shall create a shop.
+
+The system shall:
+
+1. Validate the Owner's active authorization.
+2. Validate required shop fields.
+3. Generate a unique shop ID.
+4. Associate the shop with the white-label application.
+5. Store creator identity and server timestamps.
+6. Make the new shop available in the Owner Shop List.
+
+**Proposed shop fields:**
+
+- Shop name — required.
+- Shop description — optional.
+- Address — to be confirmed.
+- Contact information — to be confirmed.
+- Image/logo — to be confirmed.
+- Operational status — proposed.
+- Gift Library connection status.
+- Created by and timestamps.
+
+### SHOP-FR-003 — Edit Shop
+
+The Owner shall be permitted to modify shop configuration.
+
+Shop edits shall not change:
+
+- Historical check-ins.
+- Streak totals already earned.
+- Milestone achievements.
+- Existing gift allocations.
+- Redemption records.
+- Audit history.
+
+Historical records shall continue referencing the original shop ID.
+
+### SHOP-FR-004 — Connect Entire Gift Library
+
+**Confirmed decision: DEC-03**
+
+The Owner shall be able to connect a shop to an **entire application-owned Gift Library**.
+
+Business rules:
+
+1. The connection is managed at the shop level.
+2. A shop connects to the whole selected application-level library, not an individually selected subset of gifts.
+3. Individual shop-to-gift association management is not required.
+4. Gifts remain centrally managed in the Gift Library.
+5. The connection must not give Staff Gift Library management permissions.
+6. Removing the connection must not delete previously allocated or redeemed gifts.
+
+**Resulting design:** Once connected, the shop uses eligible gifts from the selected application-level library. Multiple library definitions may exist; a shop-to-library link selects a complete library, never a subset of buckets. New active gifts added to that library become part of the connected library without a separate per-shop association step.
+
+This does not mean every gift is automatically issued on a milestone. Milestone gift allocation still requires Owner confirmation under FRD-03.
+
+### SHOP-FR-005 — Manage Gift Library Connection
+
+The system shall support storing and retrieving whether the shop is connected to the Gift Library.
+
+**Recommended representation:**
+
+`shops/{shopId}.giftLibraryId` (nullable), with any connection flag derived from that reference
+
+No `shopGiftAssociations` collection is required for the confirmed whole-library connection model.
+
+**Proposed completion (P-02/P-03):** New shops start disconnected. Owner explicitly links one active library. Replacing/disconnecting a library affects future selections; earned terms and existing allocations retain historical references. Settlement of rewards from a disconnected/archived shop follows P-03/P-12 and remains pending approval.
+
+### SHOP-FR-006 — Staff Shop Assignment
+
+**Confirmed decision: DEC-07**
+
+The Owner shall be able to assign one or more shops to an eligible Staff member and remove those assignments.
+
+The system shall enforce the following:
+
+1. Staff may be assigned multiple shops.
+2. A shop may have multiple assigned Staff members.
+3. Staff can view only their currently assigned shops.
+4. Staff can perform streak scans only for currently assigned shops.
+5. Staff cannot modify their own shop assignments.
+6. Removing an assignment immediately revokes subsequent scanning permission for that shop.
+7. Changing a Staff account back to Customer revokes all Staff capabilities, regardless of any retained assignment records.
+
+FRD-08 owns invitations, membership and assignment lifecycle; FRD-05 owns authenticated identity and role enforcement. Revoking the final assignment restores Customer; removing one of several assignments retains Staff.
+
+### SHOP-FR-007 — Staff Shop List
+
+After authentication, Staff shall see only their assigned shops.
+
+For each assigned shop, Staff shall be able to:
+
+- View the shop name.
+- Open its streak scanner.
+- Perform authorized check-ins through FRD-02.
+
+Staff may also open the connected library's Bucket Scanner within the selected assigned shop when Owner enabled independent allocation on that bucket (FRD-03). Enabled-bucket allocations need no per-gift Owner approval. Staff shall not see administrative shop actions, library management, final milestone allocation approval, or redemption controls.
+
+A user with no remaining active assignments returns to Customer. A transient empty Staff list while role state refreshes grants no scanner access. The Staff member shall not be able to access a different shop through a direct route or manipulated request.
+
+### SHOP-FR-008 — Open Shop Streak Scanner
+
+Both Owner and assigned Staff shall be able to open the streak scanner for an eligible shop.
+
+The application shall pass the selected `shopId` into the scanner.
+
+The backend shall independently verify:
+
+- Current actor role.
+- Application ownership context.
+- Shop identity.
+- Active Staff assignment when the actor is Staff.
+- Operational shop eligibility.
+
+All check-in processing belongs to FRD-02.
+
+### SHOP-FR-009 — Shop Lifecycle
+
+**Proposed, not yet confirmed.**
+
+Support Active, Inactive, and Archived shop states.
+
+If approved, inactive and archived shops shall not accept new check-ins, while historical information remains preserved.
+
+Permanent deletion of shops with historical activity should be disallowed.
+
+## 4. Permissions
+
+| Operation | Owner | Staff | Customer |
+|---|---|---|---|
+| View all application shops | Yes | No | No |
+| View assigned shops | Yes | Yes | No |
+| Create/edit shop | Yes | No | No |
+| Connect entire Gift Library | Yes | No | No |
+| Assign Staff to shops | Yes | No | No |
+| Change Staff assignments | Yes | No | No |
+| Open streak scanner | Yes | Assigned shops only | No |
+| Access Gift Bucket Scanner | Authorized shop, enabled bucket | Assigned shop, enabled bucket; FRD-03 | No |
+
+## 5. Main User Flows
+
+### Flow A: Create Shop
+
+1. Owner signs in.
+2. Owner opens Shop List.
+3. Owner selects Add Shop.
+4. Owner enters shop details.
+5. System validates and creates the shop.
+6. The shop appears in the Owner Shop List.
+
+### Flow B: Connect Gift Library
+
+1. Owner opens shop details.
+2. Owner selects Gift Library settings.
+3. Owner enables the entire Gift Library connection.
+4. System saves the shop-level connection.
+5. All eligible application-level gifts become available to relevant shop reward workflows.
+
+### Flow C: Assign Staff
+
+1. Owner opens Staff Management.
+2. Owner selects an eligible Staff account.
+3. Owner selects the shops the Staff member may operate.
+4. System validates the Staff identity and application context.
+5. System saves the assignments.
+6. Staff Shop List reflects the authorized assignments.
+
+### Flow D: Remove a Shop Assignment
+
+1. Owner removes Staff access to a specific shop.
+2. System updates the authoritative assignment.
+3. The shop no longer appears in the Staff member's authorized list.
+4. Future scan requests for that shop are rejected.
+
+### Flow E: Staff Check-in Entry
+
+1. Staff signs in.
+2. System checks the current Staff role.
+3. System retrieves assigned shops.
+4. Staff selects an assigned shop.
+5. Staff opens the streak scanner.
+6. FRD-02 handles the check-in.
+
+## 6. Recommended Firestore Data Model
+
+### `shops/{shopId}`
+
+| Field | Type | Purpose |
+|---|---|---|
+| `tenantId` | String | White-label app isolation |
+| `name` | String | Shop name |
+| `description` | String | Optional details |
+| `giftLibraryId` | String/null | Selected entire library; null means disconnected |
+| `timezone` | String | Proposed IANA shop timezone, P-02 |
+| `currency` | String | Proposed configured currency, P-02/P-06 |
+| `status` | String | Proposed lifecycle state |
+| `createdBy` | UID | Creator |
+| `createdAt` | Timestamp | Creation time |
+| `updatedAt` | Timestamp | Modification time |
+
+### `staffShopAssignments/{assignmentId}`
+
+| Field | Type | Purpose |
+|---|---|---|
+| `tenantId` | String | Application context |
+| `staffUid` | UID | Authorized Staff member |
+| `shopId` | String | Assigned shop |
+| `active` | Boolean | Assignment state |
+| `assignedByUid` | UID | Owner who assigned |
+| `assignedAt` | Timestamp | Assignment timestamp |
+| `revokedAt` | Timestamp/null | Revocation timestamp |
+
+A stable composite ID or equivalent uniqueness constraint should prevent duplicate active assignments for the same Staff/shop pair.
+
+All protected operations must validate the latest role and assignment state on the server.
+
+## 7. Audit Requirements
+
+Recommended events:
+
+- `SHOP_CREATED`
+- `SHOP_UPDATED`
+- `SHOP_GIFT_LIBRARY_CONNECTED`
+- `SHOP_GIFT_LIBRARY_DISCONNECTED`
+- `STAFF_SHOP_ASSIGNED`
+- `STAFF_SHOP_UNASSIGNED`
+
+Audit events shall record the actor, affected shop, relevant Staff identity, change details, and server timestamp.
+
+## 8. Edge Cases
+
+| Scenario | Expected result |
+|---|---|
+| Final Staff assignment removed | Restore Customer; deny all Staff operations |
+| Staff attempts unassigned-shop scan | Access denied |
+| Assignment removed during scanner session | Revalidate at confirmation; deny new unauthorized scan |
+| Staff loses Staff role | All Staff capabilities denied |
+| Owner connects Gift Library | Entire eligible library becomes available |
+| Gift added after shop connection | Included through the shared library |
+| Shop disconnected from library | Historical rewards preserved |
+| Owner edits shop name | Historical records retain same shop ID |
+| Staff attempts direct Firestore update | Server security rules reject it |
+
+## 9. Acceptance Criteria
+
+- **SHOP-AC-001:** Owner can create and edit a shop.
+- **SHOP-AC-002:** Owner can connect an entire Gift Library to a shop.
+- **SHOP-AC-003:** Gift associations do not require individual gift mapping.
+- **SHOP-AC-004:** Owner can assign multiple shops to Staff.
+- **SHOP-AC-005:** Staff sees only assigned shops.
+- **SHOP-AC-006:** Staff cannot scan an unassigned shop even through direct backend requests.
+- **SHOP-AC-007:** Revoking a shop assignment prevents subsequent scans.
+- **SHOP-AC-008:** Staff cannot access shop or gift administration.
+- **SHOP-AC-009:** Existing check-ins, rewards, and audit records survive shop updates.
+
+## 10. Proposed Completion Rules and Decisions
+
+These are review proposals, not confirmed product choices:
+
+| Decision | Proposed behavior | Register |
+|---|---|---|
+| Shop fields | Require name, shop timezone and currency; description/address/contact/image optional | P-02 |
+| Lifecycle | Active accepts new operations; Inactive/Archived block new scans and broadcasts; preserve history | P-02 |
+| Deletion | Archive shops with history; no permanent deletion through the app | P-02 |
+| Library connection | Explicit Owner connection to one whole library; no per-milestone bucket restrictions | P-03 |
+| Library changes | Snapshot earned terms and retain outstanding reward references; Owner settles through existing allocation/handover workflows | P-03/P-12 |
+| UI placement | Assignment editing in Staff Management; Customer discovery deferred; own shop history in FRD-04 | P-25 |
+
+SHOP-AC-010: Both scanners deny unassigned shops after assignment revocation.
+
+Proposed QA: inactive shops reject new check-ins/bucket allocations/broadcasts; archival leaves history readable; library replacement does not lose an earned reward. Run these as binding criteria only after approval.
+
+## 11. Out of Scope
+
+- Staff invitation and authentication logic.
+- Check-in eligibility and streak calculations.
+- Gift issuance and redemption transactions.
+- Message Composer and Follower Management.
+

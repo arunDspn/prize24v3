@@ -1,0 +1,6 @@
+# ggshield / GitGuardian scan config (Archipelago-ihhmg).
+# Only the public Android debug keystore is ignored; see .well-known/README.md.
+version: 2
+secret:
+  ignored_paths:
+    - "**/android/keystore/debug.keystore"

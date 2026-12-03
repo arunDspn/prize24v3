@@ -1,0 +1,39 @@
+name: p24_ui_kit
+description: UI Kit package for P24 with design system foundations
+version: 0.1.0
+publish_to: none
+
+environment:
+  sdk: ">=3.13.0 <4.0.0"
+  flutter: ">=3.47.0"
+
+resolution: workspace
+
+
+dependencies:
+  asset_core:
+    path: ../asset_core
+  cupertino_icons: ^1.0.9
+  dependencies:
+    path: ../../shared/dependencies
+  equatable: ^2.1.0
+  flutter:
+    sdk: flutter
+  flutter_svg: ^2.3.0
+  flutter_test:
+    sdk: flutter
+  google_fonts: ^9.0.0
+  haptic_feedback: ^0.6.5
+  lottie: ^3.5.1
+  material_ui: ^1.11.1
+  p24_asset:
+    path: ../p24_asset
+  skeletonizer: ^3.0.0
+
+dev_dependencies:
+  alchemist: ^0.15.0
+  meta: ^1.18.0
+
+
+flutter:
+  uses-material-design: true

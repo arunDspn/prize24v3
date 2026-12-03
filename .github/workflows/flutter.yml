@@ -1,0 +1,34 @@
+name: Flutter
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.1'
+          channel: stable
+          cache: true
+      - name: Analyze and test workspace
+        env:
+          FULL: 'true'
+        run: bash flutter/devtools/ci/test.sh
+      - name: Validate development configuration
+        run: |
+          python3 flutter/tool/validate_development.py
+          python3 -m unittest discover -s flutter/tool -p 'test_*.py'
+  ci-ok:
+    needs: test
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require passing Flutter checks
+        env:
+          RESULT: ${{ needs.test.result }}
+        run: test "$RESULT" = success

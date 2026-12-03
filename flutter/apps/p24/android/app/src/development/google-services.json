@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "965160724212",
+    "project_id": "p24-v3",
+    "storage_bucket": "p24-v3.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:965160724212:android:a3712812739eec5ea9e0a1",
+        "android_client_info": {
+          "package_name": "com.prize24.p24.dev"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBQv2tp0bs_zPreGLjRKovUtSjvUwTCSkk"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

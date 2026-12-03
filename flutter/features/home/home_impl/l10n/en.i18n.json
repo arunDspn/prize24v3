@@ -1,0 +1,25 @@
+{
+  "dashboard": {
+    "title": "Home",
+    "welcome": "Welcome to the app!",
+    "subtitle": "You are now logged in.",
+    "logoutButton": "Logout",
+    "currentLocale": "Current Locale"
+  },
+  "settings": {
+    "title": "Settings",
+    "language": "Language",
+    "languageEn": "English",
+    "languageId": "Bahasa Indonesia",
+    "theme": "Theme",
+    "themeDefault": "System default",
+    "notifications": "Notifications",
+    "notificationsSubtitle": "Manage notification preferences",
+    "about": "About"
+  },
+  "profile": {
+    "title": "Profile",
+    "editProfile": "Edit Profile",
+    "accountSettings": "Account Settings"
+  }
+}

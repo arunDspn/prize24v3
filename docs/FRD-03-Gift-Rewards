@@ -1,0 +1,672 @@
+# FRD-03: Gift & Rewards
+
+**Project:** P24  
+**Version:** 1.2  
+**Domain:** Gift & Rewards  
+**Platform:** Flutter + Firebase  
+**Status:** Reconciled review draft — confirmed baseline and proposed completion rules  
+**Dependencies:** Authentication & Roles, Shop Management, Streak & Check-in, Audit Logging
+
+### Reconciliation — 2026-12-01
+
+Confirmed behavior is reconciled with the consolidated KB v3.6. Recommendations remain proposals. The [decision register](P24_Pending_FRDs_Conflicts_and_Decisions.md) owns outstanding business choices and their source/status; no unanswered choice is approved by this edit. Physical collection names and event aliases below are illustrative pending the TDD.
+
+## 1. Purpose
+
+The Gift & Rewards domain manages gift definitions, independent Gift Bucket allocations, milestone-based gift allocation, and Owner-confirmed gift redemption.
+
+The domain supports two distinct gift allocation sources:
+
+1. **Milestone Reward:** A customer achieves a shop-specific visit milestone. The Owner subsequently confirms gift allocation.
+2. **Gift Bucket Allocation:** Owner or assigned Staff scans a Customer QR within an authorized shop and selected library bucket, independently of milestones.
+
+Milestone allocation requires Owner confirmation. **Confirmed user decision 2026-12-01 (R-15/P-05):** Owner enables independent allocation on a bucket when creating or editing it. Once enabled, Owner and assigned Staff can allocate directly without per-allocation Owner approval. Owner still confirms every handover. Staff cannot edit the bucket permission.
+
+All gift handovers require Owner confirmation before a gift is marked as redeemed.
+
+## 2. Confirmed Business Requirements
+
+1. The Owner can add and manage gifts in a central Gift Library.
+2. Shops connect to the entire application-level Gift Library.
+3. The Gift Library contains a Bucket section with a scanner.
+4. The Bucket Scanner scans a Customer QR.
+5. Gift Bucket allocation does not require streak milestone achievement.
+6. The Owner must confirm gift allocation for milestone rewards.
+7. Owner explicitly enables independent allocation per bucket on creation/edit; enabled buckets allow Owner and assigned Staff direct allocation without subsequent Owner approval.
+8. The Owner must confirm gift handover before redemption.
+9. Staff may use the assigned-shop Bucket Scanner and prepare milestone selections, but cannot confirm milestone allocation or redemption. Independent allocation requires the current Owner-enabled bucket permission (confirmed P-05).
+10. A gift allocation must not automatically be treated as redeemed.
+11. The Customer experience includes redeemed milestone-gift history.
+12. Historical rewards must survive Customer/Staff role changes.
+
+## 3. Functional Requirements
+
+### GFT-FR-001 — Gift Library List
+
+The Owner shall access the Gift Library List for the current application and open a library, its buckets and gift items.
+
+The Gift Library shall support:
+
+- Viewing gift definitions.
+- Adding gifts.
+- Editing gifts.
+- Accessing the Bucket section.
+- Retrieving eligible gifts for connected-shop reward workflows.
+
+Staff shall not have administrative access to the Gift Library.
+
+### GFT-FR-002 — Add Gift
+
+Only the Owner shall create gift definitions.
+
+The system shall generate a unique gift ID and store:
+
+- Application identity.
+- Gift name.
+- Required configured gift attributes.
+- Creator UID.
+- Creation timestamp.
+- Modification timestamp.
+
+**Proposed attributes:**
+
+- Description.
+- Image.
+- Gift category.
+- Inventory quantity.
+- Active/inactive status.
+- Expiration rules.
+
+These additional fields remain subject to approval.
+
+### GFT-FR-003 — Edit Gift
+
+The Owner shall be able to update a gift's permitted properties.
+
+Editing a gift shall not overwrite historical allocation or redemption records.
+
+Gift transactions should retain a snapshot of the gift details relevant at the time of issuance.
+
+### GFT-FR-004 — Entire Gift Library Connection
+
+**Confirmed decision: DEC-03**
+
+Each connected shop uses its selected complete application-level Gift Library.
+
+The system shall not require individually linking each gift to each shop.
+
+Applicable rules:
+
+1. Gift definitions belong to the application-level library.
+2. Shop configuration determines whether the library is connected.
+3. Shops linked to a library share its definitions; another shop may link a different complete library.
+4. New active gifts are available through the shared library without creating separate shop-to-gift associations.
+5. Historical rewards remain intact if a shop is disconnected from the Gift Library.
+
+Connecting the library does not automatically allocate gifts. Allocation still follows the relevant business workflow.
+
+## 4. Independent Gift Bucket Allocation
+
+### GFT-FR-005 — Access Gift Bucket
+
+Owner: `Gift Library List → Library → Bucket → Scanner`, selecting an authorized shop context when needed.
+
+Staff: `Assigned Shops → Shop → Connected Library → Bucket → Scanner`.
+
+Library → bucket → item is the confirmed hierarchy. The library is reusable across shops; scanner context always retains the selected authorized shop.
+
+The Bucket shall provide a scanner entry point for independent gift allocation.
+
+The backend shall validate Owner ownership or the current Staff shop assignment before scanning and before committing any permitted allocation. Staff sees only operational bucket/item information, never library administration.
+
+### GFT-FR-006 — Scan Customer QR
+
+**Confirmed decision: DEC-04**
+
+The Gift Bucket Scanner shall scan a **Customer QR**.
+
+The scanner shall:
+
+1. Read the customer's QR credential.
+2. Validate the credential.
+3. Resolve the customer identity.
+4. Confirm the customer belongs to the authorized application context.
+5. Present the identified customer to the authorized operator.
+6. Continue to gift selection or allocation confirmation.
+
+The scanner shall not interpret the QR as a gift identifier.
+
+**Confirmed KB §8.2:** Select the bucket first, scan the Customer UID QR, then display/select an item within that bucket. Do not display every bucket as though this were a milestone picker.
+
+### GFT-FR-007 — Identify Gift to Allocate
+
+The system shall let the authorized operator select an active gift item from the selected bucket.
+
+The selected gift shall be validated against the application-level Gift Library.
+
+The allocation confirmation shall display at least:
+
+- Customer identity.
+- Gift identity.
+- Gift description or identifying details.
+- Any applicable allocation constraints.
+
+The shop reference is mandatory. Validate that this bucket belongs to the library linked to the selected shop and that Staff is currently assigned there. Library membership alone grants no shop authorization.
+
+### GFT-FR-008 — Confirm Independent Allocation
+
+The authorized operator explicitly confirms the intended allocation. Both Owner and assigned Staff may finalize directly when `independentAllocationEnabled = true` on the selected bucket. There is no subsequent Owner approval request or queue for this independent allocation. An absent/false permission denies independent allocation for both roles; only Owner can enable it. Milestone allocation remains a separate Owner-approved workflow.
+
+Upon authorized final confirmation, the server shall:
+
+1. Validate current role, authorized shop, bucket/library connection and current bucket `independentAllocationEnabled` permission.
+2. Validate customer identity.
+3. Validate gift identity.
+4. Apply approved gift eligibility and inventory rules.
+5. Verify idempotency.
+6. Create the gift allocation.
+7. Store the allocation source as `MANUAL_BUCKET_SCAN`.
+8. Record the allocation timestamp.
+9. Record the initiating/allocating actor UID and role; no separate Owner allocation approval is required for this source.
+10. Create an audit event.
+11. Return the allocation result.
+
+A successful allocation shall have the state:
+
+`ALLOCATED`
+
+It shall not automatically be marked `REDEEMED`.
+
+### GFT-FR-009 — Independence from Streaks
+
+**Confirmed business rule**
+
+Independent Gift Bucket allocation shall not require:
+
+- Any prior customer check-in.
+- Any minimum eligible visit count.
+- Any streak milestone.
+- Any milestone achievement reference.
+
+The allocation process shall not:
+
+- Increase a streak count.
+- Reset a streak count.
+- Create a check-in.
+- Create a milestone achievement.
+- Consume an existing milestone entitlement.
+
+A Customer with zero eligible visits may receive a Bucket gift if all other approved allocation rules are satisfied.
+
+Bill amount and bill number are not required inputs for this scanner under the currently confirmed requirements.
+
+## 5. Milestone-Based Gift Allocation
+
+### GFT-FR-010 — Receive Milestone Achievement
+
+When FRD-02 identifies a milestone achievement, the Gift & Rewards domain shall receive an authoritative achievement reference.
+
+The system shall create or ensure one corresponding pending reward-allocation request.
+
+Initial state:
+
+`PENDING_OWNER_ALLOCATION`
+
+The request shall identify:
+
+- Customer.
+- Shop.
+- Milestone.
+- Milestone achievement.
+- Achievement timestamp.
+- Applicable gift eligibility information.
+
+No gift allocation shall be treated as confirmed at this stage.
+
+### GFT-FR-011 — View Pending Milestone Allocations
+
+The Owner shall be able to retrieve milestone rewards awaiting allocation.
+
+**Recommended interface:** A Pending Allocations view within the Gift & Rewards domain.
+
+Each pending item should identify:
+
+- Customer.
+- Shop.
+- Achieved milestone.
+- Date achieved.
+- Allocation status.
+- Gift information, where already defined.
+
+The exact navigation position of this interface remains a UI decision.
+
+### GFT-FR-012 — Confirm Milestone Gift Allocation
+
+**Confirmed decision: DEC-05**
+
+The Owner shall explicitly confirm gift allocation for a milestone reward.
+
+The workflow shall:
+
+1. Retrieve an unallocated milestone reward request.
+2. Validate the related milestone achievement.
+3. Resolve the gift according to the approved reward-selection policy.
+4. Display the customer, shop, milestone, and gift.
+5. Require explicit Owner confirmation.
+6. Revalidate request status and permissions.
+7. Create a gift allocation.
+8. Set the source to `STREAK_MILESTONE`.
+9. Link the allocation to the milestone achievement.
+10. Mark the reward request as allocated.
+11. Create an audit event.
+
+The milestone shall not be awarded again merely because the Owner confirms its gift allocation.
+
+**Confirmed:** Milestone selection shows all active buckets of the shop-linked library and permits item selection; Staff can prepare selection, but only Owner finalizes. Per-milestone bucket restrictions are not approved (P-03/P-08). Earned reward terms and item/configuration changes require the snapshot policy proposed in P-03/P-08.
+
+### GFT-FR-013 — Prevent Duplicate Milestone Allocation
+
+For each milestone reward request:
+
+- A confirmed allocation shall be created no more than once unless a future explicit multiple-reward policy is approved.
+- Repeated confirmation requests shall not allocate the reward again.
+- Allocation and pending-request state changes shall be consistent.
+- A failed request shall remain recoverable without losing the original achievement.
+
+## 6. Owner-Confirmed Gift Handover
+
+### GFT-FR-014 — View Allocated Gifts
+
+The Owner shall be able to retrieve gifts that have been allocated but not yet redeemed.
+
+At minimum, each entry shall identify:
+
+- Customer.
+- Gift.
+- Allocation source.
+- Allocation time.
+- Allocation status.
+- Related shop or milestone when applicable.
+
+### GFT-FR-015 — Confirm Gift Handover
+
+**Confirmed decision: DEC-06**
+
+Only the Owner shall confirm gift handover.
+
+The system shall:
+
+1. Retrieve the existing gift allocation.
+2. Verify that it belongs to the current application.
+3. Verify that the Owner is authorized.
+4. Verify that its status is `ALLOCATED`.
+5. Display the intended customer and gift.
+6. Require explicit confirmation that the gift was handed over.
+7. Update the gift allocation status to `REDEEMED`.
+8. Store the confirming Owner's UID.
+9. Store an authoritative redemption timestamp.
+10. Create a redemption audit event.
+
+This operation shall not modify streak progress or milestone achievements.
+
+### GFT-FR-016 — Redemption State Rules
+
+The confirmed state progression shall be:
+
+For milestone rewards:
+
+`PENDING_OWNER_ALLOCATION → ALLOCATED → REDEEMED`
+
+For finalized independent Bucket allocations:
+
+`ALLOCATED → REDEEMED`
+
+Enabled-bucket Staff allocation enters `ALLOCATED` directly after its atomic successful commit. It never enters `PENDING_OWNER_ALLOCATION`; that state is for milestone entitlement only.
+
+State definitions:
+
+| State | Meaning |
+|---|---|
+| `PENDING_OWNER_ALLOCATION` | Milestone achieved, gift not yet allocated |
+| `ALLOCATED` | Gift assigned by an authorized actor after all required origin-specific approvals |
+| `REDEEMED` | Owner confirmed physical gift handover |
+
+`PENDING_OWNER_ALLOCATION` belongs to the milestone reward request. `ALLOCATED` and `REDEEMED` belong to the gift allocation.
+
+A gift shall never be considered redeemed solely because it was allocated.
+
+### GFT-FR-017 — Prevent Duplicate Handover
+
+The same allocation must not be redeemed more than once.
+
+Repeated confirmation of an already redeemed allocation shall:
+
+- Not create another redemption.
+- Not reduce inventory again.
+- Not modify the original redemption timestamp.
+- Return the existing status or an appropriate already-redeemed result.
+
+No Staff member shall be able to bypass this restriction.
+
+## 7. Customer Reward History
+
+### GFT-FR-018 — Redeemed Milestone Gifts
+
+The Customer experience shall provide a list of redeemed gifts achieved through streak milestones.
+
+A gift is included when:
+
+1. The allocation source is `STREAK_MILESTONE`.
+2. The allocation belongs to the current customer.
+3. The allocation status is `REDEEMED`.
+
+Pending and merely allocated rewards shall not be mislabeled as redeemed.
+
+**Proposed completion (P-15):** Show both allocation origins in own reward history, with origin labels and distinct pending entitlement, allocated/unredeemed, redeemed, cancelled and expired statuses where approved. Pending/allocated visibility remains a proposal; redeemed history is confirmed. See FRD-04.
+
+### GFT-FR-019 — Preserve Gift History Across Role Changes
+
+If a Customer becomes Staff:
+
+- Gift allocations remain stored.
+- Redeemed rewards remain stored.
+- Pending milestone rewards remain stored.
+- Customer features are hidden under the Staff UI.
+
+If Staff is subsequently removed:
+
+- The account returns to Customer.
+- Previous reward history becomes available again.
+- No gift history is recreated, reset, or deleted.
+
+The current Staff UI exposes assigned shops and both authorized scanner workflows; Customer reward features remain hidden.
+
+## 8. Main User Flows
+
+### Flow A: Independent Gift Bucket Allocation
+
+1. Owner signs in.
+2. Owner opens Gift Library.
+3. Owner navigates to Bucket.
+4. Owner opens the Bucket Scanner.
+5. Owner scans the Customer QR.
+6. System identifies the customer.
+7. Owner identifies the intended gift.
+8. System displays the allocation confirmation.
+9. Owner confirms.
+10. Server creates a `MANUAL_BUCKET_SCAN` allocation.
+11. Allocation status becomes `ALLOCATED`.
+12. Audit event is recorded.
+
+Staff uses the same scan/select sequence within an assigned shop and Owner-enabled bucket; its successful submission allocates directly. Owner handover remains a later separate action.
+
+### Flow B: Milestone Reward Allocation
+
+1. Customer reaches an eligible shop milestone.
+2. FRD-02 records the achievement.
+3. System creates a pending milestone reward request.
+4. Owner opens pending milestone allocations.
+5. Owner selects an eligible pending request.
+6. System resolves the applicable gift using the approved selection policy.
+7. Owner reviews and confirms the allocation.
+8. System creates a `STREAK_MILESTONE` allocation.
+9. Reward request becomes allocated.
+10. Audit event is recorded.
+
+### Flow C: Confirm Handover
+
+1. Owner opens an allocated gift record.
+2. System displays gift, recipient, and allocation information.
+3. Owner confirms that the gift has been handed over.
+4. Server validates the current allocation status.
+5. System marks the allocation as `REDEEMED`.
+6. Redemption actor and timestamp are recorded.
+7. Audit event is created.
+8. The applicable Customer redeemed-gifts history reflects the redemption.
+
+### Flow D: Customer with No Milestone Receives a Bucket Gift
+
+1. Customer has no milestone achievements.
+2. Owner opens Gift Library → Bucket → Scanner.
+3. Owner scans the Customer QR.
+4. Owner identifies an eligible gift.
+5. Owner confirms allocation.
+6. System creates the independent allocation.
+7. The customer's streak progress remains unchanged.
+8. Owner may subsequently confirm handover.
+
+This flow must be supported independently of milestone progression.
+
+## 9. Permissions
+
+| Operation | Owner | Staff | Customer |
+|---|---|---|---|
+| Create/edit Gift Library gift | Yes | No | No |
+| Access Gift Bucket Scanner | Authorized shop, enabled bucket | Assigned shop, enabled bucket | No |
+| Scan Customer QR for Bucket allocation | Enabled bucket | Assigned shop, enabled bucket | No |
+| Confirm independent Bucket allocation | Enabled bucket | Assigned shop, enabled bucket; no Owner approval | No |
+| Enable/disable independent allocation on bucket | Yes | No | No |
+| Review milestone allocation requests | Yes | No | No |
+| Confirm milestone gift allocation | Yes | No | No |
+| Confirm gift handover | Yes | No | No |
+| View own redeemed milestone gifts | Not applicable | Hidden under Staff UI | Yes |
+| Create milestone eligibility | Backend only | Backend only | Backend only |
+
+Client-side visibility is not sufficient authorization. All protected transactions shall validate the current role on the backend.
+
+## 10. Recommended Firestore Data Model
+
+### `giftItems/{giftId}` — illustrative logical item record
+
+| Field | Purpose |
+|---|---|
+| `tenantId` | Application ownership |
+| `giftLibraryId` | Parent library |
+| `bucketId` | Parent bucket |
+| `name` | Gift name |
+| `description` | Gift details |
+| `imageUrl` | Optional image |
+| `status` | Proposed gift availability |
+| `inventoryPolicy` | Optional inventory handling |
+| `inventoryReference` | Proposed shop/item stock reference under P-04; not a shared library stock balance |
+| `createdBy` | Owner UID |
+| `createdAt` | Timestamp |
+| `updatedAt` | Timestamp |
+
+### `milestoneRewardRequests/{requestId}`
+
+| Field | Purpose |
+|---|---|
+| `tenantId` | Application |
+| `customerUid` | Customer |
+| `shopId` | Shop where milestone was earned |
+| `milestoneAchievementId` | Authoritative milestone reference |
+| `status` | `PENDING_OWNER_ALLOCATION` or `ALLOCATED` |
+| `giftId` | Selected/resolved gift, when known |
+| `allocationId` | Linked allocation, when confirmed |
+| `createdAt` | Request timestamp |
+| `allocatedAt` | Allocation timestamp |
+| `allocatedByUid` | Confirming Owner UID |
+
+Use a deterministic relationship with the milestone achievement to prevent duplicate reward requests.
+
+### `giftAllocations/{allocationId}`
+
+| Field | Purpose |
+|---|---|
+| `tenantId` | Application |
+| `customerUid` | Recipient |
+| `giftId` | Allocated gift |
+| `giftSnapshot` | Historical gift details |
+| `source` | `STREAK_MILESTONE` or `MANUAL_BUCKET_SCAN` |
+| `shopId` | Required authorized shop for either source |
+| `giftLibraryId` | Source library |
+| `bucketId` | Selected bucket |
+| `milestoneRewardRequestId` | Nullable milestone reward reference |
+| `milestoneAchievementId` | Nullable milestone achievement reference |
+| `allocatedByUid` | Actor authorized to finalize this allocation source |
+| `initiatedByUid` | Owner/Staff initiating scan/selection |
+| `initiatorRoleAtTime` | Historical initiator role |
+| `approvedByUid` | Required Owner for milestone source; null/not required for independent source |
+| `allocatedAt` | Allocation timestamp |
+| `status` | `ALLOCATED` or `REDEEMED` |
+| `redeemedByUid` | Owner who confirmed handover |
+| `redeemedAt` | Handover timestamp |
+| `idempotencyKey` | Duplicate protection |
+
+For manual Bucket allocations, milestone references shall be null.
+
+For milestone allocations, the related reward request and milestone achievement references shall be populated.
+
+### `auditLogs/{auditId}`
+
+Gift-related audit event types:
+
+- `GIFT_CREATED`
+- `GIFT_UPDATED`
+- `GIFT_ALLOCATED_MANUALLY`
+- `MILESTONE_REWARD_PENDING`
+- `GIFT_ALLOCATED_FROM_MILESTONE`
+- `GIFT_REDEEMED`
+
+Each event shall record the relevant transaction ID, actor, customer, gift, allocation source, status, and server timestamp.
+
+## 11. Transaction Consistency
+
+Gift allocation and handover must be performed through trusted backend operations.
+
+### Allocation transaction
+
+The server shall:
+
+1. Authenticate and authorize the actor for this origin/shop; milestones require Owner, independent allocation requires the enabled bucket and current Owner/assigned-Staff role.
+2. Validate gift and recipient.
+3. Validate applicable reward eligibility.
+4. Enforce idempotency.
+5. Apply approved inventory constraints, if enabled.
+6. Create the allocation.
+7. Update a related milestone reward request if applicable.
+8. Commit associated audit information.
+
+### Redemption transaction
+
+The server shall:
+
+1. Authenticate and authorize the Owner.
+2. Retrieve the allocation.
+3. Validate the current allocation state.
+4. Transition `ALLOCATED` to `REDEEMED`.
+5. Record handover actor and timestamp.
+6. Write an audit event.
+
+Concurrent requests must not result in duplicate allocation or redemption.
+
+## 12. Edge Cases
+
+| Scenario | Expected result |
+|---|---|
+| Customer has zero streak visits | Independent Bucket allocation still permitted |
+| Customer has no milestone | Independent Bucket allocation still permitted |
+| Owner scans invalid Customer QR | Reject |
+| Owner or assigned Staff selects disabled bucket for independent allocation | Deny independent allocation; Owner may edit permission first |
+| Staff opens enabled Bucket Scanner for assigned shop | Permit direct allocation; no later Owner approval |
+| Owner disables bucket while scanner is open | Revalidate at commit; reject new independent allocation |
+| Staff attempts unassigned-shop Bucket allocation | Deny and audit |
+| Gift belongs to another application | Deny |
+| Owner submits allocation twice | Create only one allocation per request |
+| Milestone achieved but Owner has not allocated a gift | Remains pending |
+| Owner allocates milestone gift | State becomes allocated, not redeemed |
+| Owner confirms physical handover | State becomes redeemed |
+| Owner confirms handover twice | No duplicate redemption |
+| Staff attempts to confirm handover | Deny |
+| Customer becomes Staff | Preserve existing gift and reward records |
+| Staff returns to Customer | Preserve and restore access to applicable history |
+| Gift is edited after allocation | Preserve historical allocation details |
+| App closes after allocation confirmation | Reconcile the transaction by ID |
+| Gift stock is exhausted | Apply inventory policy once finalized |
+| Shop is disconnected from Gift Library | Preserve existing allocation and redemption history |
+| Owner tries to redeem an unallocated gift | Reject |
+
+## 13. Acceptance Criteria
+
+- **GFT-AC-001:** Owner can add and edit Gift Library entries.
+- **GFT-AC-002:** Connected shops reference the entire application's Gift Library.
+- **GFT-AC-003:** Gift Bucket Scanner scans a Customer QR.
+- **GFT-AC-004:** Gift Bucket allocation works with no streak milestone.
+- **GFT-AC-005:** Enabled buckets permit Owner/assigned Staff direct allocation with no per-gift Owner approval; disabled buckets deny independent allocation.
+- **GFT-AC-006:** Manual Bucket allocation never modifies streak progress.
+- **GFT-AC-007:** A milestone achievement produces pending reward eligibility.
+- **GFT-AC-008:** Milestone gift allocation requires explicit Owner confirmation.
+- **GFT-AC-009:** A milestone reward is not automatically allocated on achievement.
+- **GFT-AC-010:** Every confirmed allocation records its source.
+- **GFT-AC-011:** A confirmed allocation has state `ALLOCATED`, not `REDEEMED`.
+- **GFT-AC-012:** Only the Owner can confirm gift handover.
+- **GFT-AC-013:** Owner-confirmed handover transitions the allocation to `REDEEMED`.
+- **GFT-AC-014:** Repeated allocation or redemption requests do not create duplicate transactions.
+- **GFT-AC-015:** The Customer redeemed milestone-gifts list contains only genuinely redeemed milestone gifts.
+- **GFT-AC-016:** Staff can operate the Bucket Scanner only for assigned shops, cannot manage libraries or approve milestone allocations, and cannot confirm handover.
+- **GFT-AC-017:** Customer/Staff role changes preserve all reward history.
+- **GFT-AC-018:** Every allocation and handover creates an auditable event.
+
+## 14. Proposed Completion and Review Decisions
+
+| Choice | Proposal; not approved | Register |
+|---|---|---|
+| Library/bucket/item creation | Owner-only create/edit/archive; required name and parent reference; optional description/image; immutable IDs | P-03/P-25 |
+| Stock | Track limited physical stock per shop/item; reserve at final allocation and consume at Owner-confirmed handover; never negative | P-04 |
+| Staff independent allocation — CONFIRMED | Owner enables per bucket on create/edit; assigned Staff allocates directly, no later approval; Owner confirms handover | P-05/R-15 |
+| Limits/quantity | One unit per request; proposed default one independent allocation/customer/item/shop/day, Owner configurable; repeats are separate audited allocations subject to approved limits | P-08/P-26 |
+| Availability | Revalidate stock at allocation commit; preserve earned milestone when unavailable; Owner selects another eligible item or leaves pending | P-03/P-04 |
+| Expiry | Optional policy, disabled by default; snapshot expiry at allocation; do not expire earned milestones by default | P-11 |
+| Cancellation/reversal | Owner with reason; release reserved stock once for unredeemed gifts; redeemed return needs separately confirmed physical return before restock | P-12 |
+| Recipients/customer display | Active Customer recipients; own pending, allocated and redeemed views for both origins | P-13/P-15 |
+| Connectivity | Online-only commits; no offline allocation or handover confirmation | P-20 |
+| Owner review UI | Pending milestone approvals and allocated handovers within existing shop/reward surfaces | P-25 |
+
+Proposed stock invariant: `onHand = available + reserved`; allocation moves available to reserved; handover reduces reserved and onHand; cancellation releases reserved without increasing onHand. Every transition is atomic with its business record and audit, and retry-safe. A pending milestone reserves no item until final allocation. Inventory ownership/settlement are blocked until P-04 approval.
+
+Proposed QA includes two simultaneous allocations for the last unit (one succeeds), allocation retry (one reservation), handover retry (one consumption), expired/cancelled gift (no handover), and restoration after Staff removal (history preserved). These become binding only when their proposal is approved.
+
+## 15. Out of Scope
+
+- Shop creation and Staff assignment.
+- Check-in recording and visit-count calculation.
+- Authentication and Staff invitation.
+- Follower management and broadcast messages.
+- An unapproved gift cancellation or reversal workflow.
+
+
+## 16. Library, Bucket and Item Contract
+
+### GFT-FR-020 — Manage Hierarchy
+
+Owner can create and edit libraries, their buckets and gift items. Every bucket belongs to one library; every item belongs to a bucket. Stable IDs and tenant/parent validation prevent selecting an item from another bucket/library. Staff reads only operational data needed by an assigned shop's scanner; no library, bucket, item or stock CRUD.
+
+Names, optional descriptions/images and archival details are proposed P-03. Historical allocations keep source IDs and approved snapshots; changing a definition never rewrites prior allocation/redemption history.
+
+### GFT-FR-021 — Owner Bucket Permission (CONFIRMED 2026-12-01)
+
+Bucket create/edit includes an Owner-only independent-allocation switch, logically `independentAllocationEnabled`. Explicit enablement is required; absent/false is disabled. Once enabled, both Owner and Staff assigned to a shop linked to that library may allocate independently without further Owner allocation approval.
+
+The trusted backend validates current Owner authority when changing the switch and audits actor, bucket/library, previous/new value and server timestamp. Staff cannot enable the switch by client writes, a scanner request or a manipulated route.
+
+### GFT-FR-022 — Commit-Time Permission
+
+At each independent allocation commit, validate current enabled flag, actor role/assignment, authorized shop and bucket-to-linked-library relationship. Disabling during an open scan prevents subsequent allocation commits. It does not retract existing allocations/redemptions. Switch changes do not grant unassigned-shop access or bypass inventory/recipient/limit checks.
+
+### GFT-FR-023 — Separate Milestone Permission
+
+This switch controls independent allocation only. All active buckets remain in the milestone picker regardless of the switch. Staff may prepare a milestone selection but final milestone allocation still requires Owner. All gift handovers, including Staff independent gifts, still require Owner confirmation.
+
+### GFT-FR-024 — Logical Bucket Fields
+
+Bucket record: deployment, library ID, bucket ID, display fields, `independentAllocationEnabled`, permission updater UID and server timestamp. Exact physical collection paths belong in the TDD. No independent per-customer Owner-approval record is required by the confirmed permission model.
+
+### Additional Confirmed Acceptance Criteria
+
+- **GFT-AC-019:** Owner can enable independent allocation when creating a bucket and when editing an existing bucket.
+- **GFT-AC-020:** Unenabled bucket denies independent allocation to Owner/Staff; Staff cannot change the permission.
+- **GFT-AC-021:** Assigned Staff allocates from an enabled bucket directly to ALLOCATED; no later Owner approval appears.
+- **GFT-AC-022:** An enabled shared-library bucket does not allow Staff to allocate for an unassigned shop.
+- **GFT-AC-023:** Disabling the bucket before allocation commit rejects that request without stock/allocation changes; prior committed allocations remain intact.
+- **GFT-AC-024:** Bucket flag does not gate milestone selection or remove Owner milestone/handover confirmation.

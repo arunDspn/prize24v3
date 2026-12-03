@@ -1,0 +1,5 @@
+#!/bin/sh
+f="$(git rev-parse --show-toplevel)/scripts/agent-harness/harness.py"
+if [ -f "$f" ] && command -v python3 >/dev/null; then python3 "$f" --msg "$1" || exit 1; fi
+h="$(git rev-parse --git-common-dir)/hooks/commit-msg"
+if [ -x "$h" ]; then exec "$h" "$@"; fi

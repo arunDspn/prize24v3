@@ -1,0 +1,20 @@
+{
+  "apps": {
+    "p24": {
+      "flavors": {
+        "development": {
+          "input_hash": "f7f6eabbdc10ea1156fe270abb0807f3",
+          "last_generated": "2026-12-01T21:54:14.411998"
+        },
+        "production": {
+          "input_hash": "f7f6eabbdc10ea1156fe270abb0807f3",
+          "last_generated": "2026-12-01T21:54:14.421584"
+        },
+        "staging": {
+          "input_hash": "f7f6eabbdc10ea1156fe270abb0807f3",
+          "last_generated": "2026-12-01T21:54:14.424727"
+        }
+      }
+    }
+  }
+}

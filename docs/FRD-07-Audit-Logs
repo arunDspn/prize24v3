@@ -1,0 +1,1604 @@
+# FRD-07 — Audit Logs
+
+## 1. Document Information
+
+| Attribute | Details |
+|---|---|
+| Project | P24 |
+| Document ID | FRD-07 |
+| Module | Audit Logs |
+| Domain | Governance & Audit |
+| Version | 1.2 |
+| Status | Partially Finalized — Pending Remaining Business Decisions |
+| Priority | High |
+| Platform | Flutter |
+| Backend | Firebase |
+| Primary Actor | Owner (Admin) |
+| Secondary Actor | Staff |
+| Dependencies | Shops, Streaks, Gift Library, Authentication, Customer Profile, Followers & Messaging |
+
+### 1.1 Revision History
+
+| Version | Description |
+|---|---|
+| 1.0 | Initial functional requirements specification |
+| 1.1 | Incorporated eight confirmed business decisions covering access, event coverage, failed scans, duplicate bills, immutability, CSV export, retention and gift auditing |
+| 1.2 | Reconciled Staff Bucket Scanner, mandatory shop context, no bucket bill capture, daily visit cap and proposal traceability against KB v3.6 |
+
+### Reconciliation — 2026-12-01
+
+Confirmed behavior is reconciled with the consolidated KB v3.6. Recommendations remain proposals. The [decision register](P24_Pending_FRDs_Conflicts_and_Decisions.md) owns outstanding business choices and their source/status; no unanswered choice is approved by this edit. Physical collection names and event aliases below are illustrative pending the TDD.
+
+## 2. Purpose
+
+The Audit Logs module provides a centralized mechanism for recording, monitoring and tracing business-critical activities performed within a P24 application deployment.
+
+The module enables the Owner to identify:
+
+- Who performed an activity.
+- Which customer was involved.
+- Which shop was involved.
+- When the activity occurred.
+- What transaction details were provided.
+- Whether a streak milestone was achieved.
+- Whether a gift was allocated or redeemed.
+- Whether an activity succeeded or failed.
+- Why a scan was rejected.
+- How an activity affected the system.
+
+Audit Logs are immutable historical records rather than editable operational data.
+
+## 3. Objectives
+
+- Establish accountability for Owner and Staff activities.
+- Maintain a traceable history of customer visits.
+- Record bill amounts and bill numbers.
+- Prevent duplicate bill-based check-ins within a shop.
+- Track streak milestone achievements.
+- Track gift allocation and redemption.
+- Support investigation of suspicious transactions.
+- Record unsuccessful scan attempts.
+- Preserve historical records following user role changes.
+- Support reporting through CSV export.
+- Prevent unauthorized modification of audit records.
+
+## 4. Requirement Classification
+
+| Classification | Meaning |
+|---|---|
+| Confirmed | Explicitly approved business requirement |
+| Recommended | Proposed implementation or business requirement awaiting approval |
+| Open | Unresolved business decision |
+
+AI coding agents shall not silently treat recommended or open business requirements as confirmed.
+
+## 5. Confirmed Business Decisions
+
+### 5.1 Existing P24 Business Decisions
+
+| ID | Confirmed Decision |
+|---|---|
+| BC-01 | P24 is a white-label application. |
+| BC-02 | Each application deployment has a single Owner. |
+| BC-03 | The application supports Owner, Staff and Customer roles. |
+| BC-04 | Owner and Staff can perform authorized shop check-in scans. |
+| BC-05 | Staff can scan only for assigned shops. |
+| BC-06 | The customer QR code contains the Firebase User UID. |
+| BC-07 | Shop check-in scans require bill amount and bill number inputs. |
+| BC-08 | Streak progress is calculated using total eligible visits. |
+| BC-09 | Streaks are maintained independently for each shop. |
+| BC-10 | Gift allocation following a milestone requires Owner confirmation. |
+| BC-11 | Gift Bucket scanning supports independent gift allocation without a streak milestone. |
+| BC-12 | Gift redemption requires Owner confirmation of handover. |
+| BC-13 | Customer data is preserved when a Customer becomes Staff. |
+| BC-14 | Removing a Staff member changes their role to Customer. |
+| BC-15 | Customer following begins with the first qualifying shop visit. |
+
+### 5.2 Confirmed Audit Logs Business Decisions
+
+| ID | Confirmed Decision |
+|---|---|
+| AUD-BC-001 | Only the Owner can access Audit Logs. |
+| AUD-BC-002 | All business-critical activities must be audited. |
+| AUD-BC-003 | Failed scan attempts must be recorded. |
+| AUD-BC-004 | Duplicate bill numbers must be rejected within the same shop. |
+| AUD-BC-005 | Audit records are immutable and cannot be edited or deleted by the Owner. |
+| AUD-BC-006 | The Owner can export Audit Logs in CSV format. |
+| AUD-BC-007 | Audit records shall be retained indefinitely, subject to the applicable privacy policy. |
+| AUD-BC-008 | Both gift allocation and gift redemption must be audited. |
+
+## 6. Module Scope
+
+### 6.1 Confirmed Scope
+
+The Audit Logs module shall cover all business-critical activities across P24.
+
+Mandatory activities include:
+
+- Successful customer shop check-ins.
+- Failed customer scans.
+- Streak milestone achievements.
+- Duplicate bill rejection.
+- Milestone-based gift allocation.
+- Independent Gift Bucket allocation.
+- Gift redemption.
+- Business-critical changes within other application domains.
+
+The broad cross-domain audit scope is confirmed. Exact event coverage and granularity for activities identified as open in Section 23 remain unresolved.
+
+### 6.2 Proposed Detailed Cross-Domain Coverage
+
+- Staff invitations and acceptance.
+- Staff removal.
+- Staff shop assignment changes.
+- User role changes.
+- Shop creation and modification.
+- Gift Library creation and modification.
+- Gift Bucket configuration changes.
+- Shop and Gift Library associations.
+- Broadcast messaging operations.
+- Security-relevant permission violations.
+
+The detailed event catalogue defines the proposed implementation of this coverage.
+
+### 6.3 Out of Scope
+
+- Financial accounting and bookkeeping.
+- Payment processing.
+- Automated fraud detection.
+- Customer-facing audit reports.
+- Advanced business intelligence dashboards.
+- Staff performance scoring.
+- Real-time employee monitoring.
+- Direct audit record modification.
+- Direct audit record deletion by Owner, Staff or Customer.
+
+## 7. Actors and Permissions
+
+### 7.1 Role-Based Access Control
+
+| Capability | Owner | Staff | Customer |
+|---|---|---|---|
+| View Audit Logs | Yes | No | No |
+| View audit details | Yes | No | No |
+| Filter Audit Logs | Yes | No | No |
+| Search Audit Logs | Yes | No | No |
+| Export Audit Logs as CSV | Yes | No | No |
+| Manually create audit records | No | No | No |
+| Edit audit records | No | No | No |
+| Delete audit records | No | No | No |
+| Trigger logs through authorized activities | Yes | Yes | Where applicable |
+
+Owner-only access, CSV export permissions and immutability are confirmed.
+
+The specific filtering and search capabilities described in this document are recommended implementation requirements.
+
+### 7.2 System Actor
+
+Trusted backend services shall generate audit records automatically.
+
+The system actor may create audit records for automated business events but shall not expose arbitrary audit creation functionality to application users.
+
+### 7.3 Staff Restrictions
+
+Staff members shall not have:
+
+- Audit Logs navigation.
+- Audit details access.
+- Audit export functionality.
+- Direct Firestore access to audit records.
+
+Whether Staff should have a separate transaction history feature outside the Audit Logs module remains unresolved.
+
+## 8. Audit Event Catalogue
+
+### 8.1 Shop Check-in and Streak Events
+
+| Event Code | Description | Status |
+|---|---|---|
+| SHOP_CHECKIN_RECORDED | Successful customer check-in | Confirmed |
+| STREAK_PROGRESS_UPDATED | Eligible visit increments streak progress | Separate event remains open |
+| STREAK_MILESTONE_REACHED | Customer reaches a configured milestone | Confirmed |
+| SHOP_CHECKIN_REJECTED | Check-in fails business validation | Confirmed |
+| DUPLICATE_BILL_REJECTED | Bill number already exists within the selected shop | Confirmed |
+| UNAUTHORIZED_SCAN_ATTEMPT | Authenticated user attempts an unauthorized scan | Confirmed |
+| SCAN_FAILED | Scan workflow fails without completing the intended transaction | Confirmed |
+
+### 8.2 Gift Events
+
+| Event Code | Description | Status |
+|---|---|---|
+| MILESTONE_GIFT_ALLOCATED | Owner confirms milestone gift allocation | Confirmed |
+| BUCKET_GIFT_ALLOCATED | Owner/assigned Staff directly allocates from Owner-enabled bucket, no later Owner approval | Confirmed R-15 |
+| GIFT_REDEEMED | Owner confirms physical gift handover | Confirmed |
+| GIFT_ALLOCATION_FAILED | Gift allocation fails | Confirmed for failed scan workflows; otherwise recommended |
+| GIFT_REDEMPTION_FAILED | Gift redemption fails | Confirmed for failed scan workflows; otherwise recommended |
+| GIFT_ALLOCATION_REVERSED | Previously allocated gift is reversed | Open |
+
+### 8.3 Staff and Authentication Events
+
+| Event Code | Description | Status |
+|---|---|---|
+| STAFF_INVITED | Owner creates Staff invitation | Recommended |
+| STAFF_INVITATION_ACCEPTED | User accepts Staff invitation | Recommended |
+| STAFF_REMOVED | Owner removes Staff member | Recommended |
+| STAFF_SHOP_ASSIGNED | Staff is assigned to a shop | Recommended |
+| STAFF_SHOP_UNASSIGNED | Staff assignment is removed | Recommended |
+| USER_ROLE_CHANGED | Active user role changes | Recommended |
+| USER_SIGNED_IN | Successful authentication | Open |
+| USER_SIGNED_OUT | User signs out | Open |
+
+### 8.4 Shop and Gift Library Events
+
+| Event Code | Description | Status |
+|---|---|---|
+| SHOP_CREATED | Shop is created | Recommended |
+| SHOP_UPDATED | Shop information changes | Recommended |
+| SHOP_DELETED | Shop is deleted, if supported | Recommended |
+| SHOP_GIFT_LIBRARY_CONNECTED | Gift Library is connected to a shop | Recommended |
+| SHOP_GIFT_LIBRARY_DISCONNECTED | Gift Library association is removed | Recommended |
+| GIFT_LIBRARY_CREATED | Gift Library is created | Recommended |
+| GIFT_LIBRARY_UPDATED | Gift Library information changes | Recommended |
+| GIFT_LIBRARY_DELETED | Gift Library is deleted, if supported | Recommended |
+| GIFT_BUCKET_UPDATED | Bucket configuration/Owner-only independent-allocation permission changed | Recommended event code; permission control confirmed |
+
+### 8.5 Followers and Messaging Events
+
+| Event Code | Description | Status |
+|---|---|---|
+| CUSTOMER_FOLLOWED_SHOP | Customer becomes a follower | Open |
+| CUSTOMER_UNFOLLOWED_SHOP | Customer unfollows a shop | Open |
+| BROADCAST_REQUESTED | Owner submits a shop broadcast | Recommended |
+| BROADCAST_ACCEPTED | Firebase accepts broadcast request | Recommended |
+| BROADCAST_FAILED | Broadcast submission fails | Recommended |
+
+Firebase acceptance shall not be interpreted as confirmation that every follower received the message.
+
+### 8.6 Audit Management Events
+
+| Event Code | Description | Status |
+|---|---|---|
+| AUDIT_EXPORT_REQUESTED | Owner requests CSV export | Recommended |
+| AUDIT_EXPORT_GENERATED | CSV export is generated | Recommended |
+| AUDIT_EXPORT_FAILED | CSV export generation fails | Recommended |
+
+## 9. Functional Requirements
+
+### FRD-07-FR-001 — Automatic Audit Generation
+
+**Status: Confirmed**
+
+The system shall automatically record business-critical activities.
+
+Audit record creation shall not require additional manual input beyond the information collected by the originating workflow.
+
+Each record shall identify the initiating user or system actor where that identity is available.
+
+The recommended implementation shall use trusted Firebase backend services.
+
+### FRD-07-FR-002 — Shop Check-in Audit
+
+**Status: Confirmed**
+
+Whenever an authorized Owner or Staff member successfully records a shop check-in, the system shall capture:
+
+- Scanner Firebase UID.
+- Scanner role.
+- Customer Firebase UID.
+- Shop ID.
+- Bill number.
+- Bill amount.
+- Transaction timestamp.
+- Milestone achievement indicator.
+
+Scanning a customer QR code alone shall not constitute a completed check-in.
+
+A successful check-in shall be recorded only after mandatory inputs and applicable business validations succeed.
+
+### FRD-07-FR-003 — Streak Milestone Audit
+
+**Status: Confirmed**
+
+The system shall record every successful streak milestone achievement.
+
+The record shall be associated with:
+
+- Customer.
+- Shop.
+- Originating check-in.
+- Milestone.
+- Activity timestamp.
+
+Recommended additional metadata:
+
+- Previous eligible visit count.
+- Updated eligible visit count.
+- Milestone threshold.
+- Streak ID.
+
+Whether every ordinary streak increment requires a separate audit event remains unresolved.
+
+Reaching a milestone shall not indicate that a gift has already been allocated or redeemed.
+
+### FRD-07-FR-004 — Milestone Gift Allocation Audit
+
+**Status: Confirmed**
+
+When the Owner confirms a milestone gift allocation, the system shall generate an audit event.
+
+Recommended event fields:
+
+- Owner UID.
+- Customer UID.
+- Shop ID.
+- Gift Library ID.
+- Gift Bucket ID, where applicable.
+- Gift ID.
+- Gift allocation ID.
+- Milestone ID.
+- Allocation timestamp.
+- Allocation source.
+
+The allocation source shall distinguish milestone-based allocation from independent allocation.
+
+Proposed source value: `STREAK_MILESTONE`.
+
+The original scanner shall remain traceable through the associated check-in.
+
+### FRD-07-FR-005 — Independent Gift Bucket Allocation Audit
+
+**Status: Confirmed**
+
+When an authorized actor finalizes an independent Gift Bucket allocation, generate an independent allocation audit event. Owner/assigned Staff allocates directly from an Owner-enabled bucket with no later Owner allocation approval (R-15/P-05). Record the actual initiator/allocator; record handover Owner separately.
+
+Recommended event fields:
+
+- Allocating actor UID and role.
+- Customer UID.
+- Gift Library ID.
+- Gift Bucket ID.
+- Gift ID.
+- Gift allocation ID.
+- Allocation timestamp.
+- Allocation source.
+- Shop ID (required selected authorized shop).
+- Current bucket-permission context; no per-allocation Owner approver for independent source.
+
+Proposed source value: `GIFT_BUCKET_SCAN`.
+
+A milestone ID shall not be mandatory.
+
+Independent gift allocation shall not increment streak progress or be represented as a shop check-in.
+
+Confirmed KB §8: independent scanning requires an authorized shop/bucket context and does not use the check-in bill form. It never creates or consumes a milestone entitlement.
+
+### FRD-07-FR-006 — Gift Redemption Audit
+
+**Status: Confirmed**
+
+When the Owner confirms physical gift handover, the system shall generate a redemption audit event.
+
+Recommended event fields:
+
+- Owner UID.
+- Customer UID.
+- Gift ID.
+- Gift allocation ID.
+- Gift redemption ID.
+- Allocation source.
+- Shop ID, if applicable.
+- Redemption timestamp.
+
+Gift allocation and gift redemption shall remain separate auditable activities.
+
+### FRD-07-FR-007 — Staff Management Audit
+
+**Status: Recommended detailed coverage**
+
+The system should record:
+
+- Staff invitation.
+- Invitation acceptance.
+- Staff shop assignment.
+- Staff shop assignment removal.
+- Staff removal.
+- Active role changes.
+
+For role changes, the previous and updated roles should be recorded.
+
+Historical activity must not be incorrectly attributed to a user's current role.
+
+### FRD-07-FR-008 — Configuration Change Audit
+
+**Status: Recommended detailed coverage**
+
+Significant changes to shops and Gift Libraries should generate audit events.
+
+Where applicable, events should capture:
+
+- Changed entity identifier.
+- Changed fields.
+- Previous values.
+- Updated values.
+- Actor identity.
+- Activity timestamp.
+
+Unrestricted copies of entire Firestore documents should not be stored in audit records.
+
+### FRD-07-FR-009 — Followers and Messaging Audit
+
+**Status: Partially open**
+
+Broadcast operations should be auditable as business-critical activities.
+
+Recommended metadata:
+
+- Broadcast ID.
+- Owner UID.
+- Shop ID.
+- Firebase Topic identifier.
+- Submission timestamp.
+- Processing status.
+- Provider message identifier, if available.
+
+Whether individual follow and unfollow events shall be audited remains unresolved.
+
+Whether message titles or message bodies shall be retained in audit records remains unresolved.
+
+FCM registration tokens shall not be included.
+
+### FRD-07-FR-010 — Owner Audit Logs Access
+
+**Status: Confirmed**
+
+Only the Owner shall have access to Audit Logs.
+
+The Owner shall be able to view audit records belonging to the application deployment.
+
+Recommended UI behavior:
+
+- Dedicated Audit Logs page.
+- Newest records first.
+- Paginated listing.
+- Individual event detail view.
+- Relevant transaction summary.
+
+Staff and Customers shall not be permitted to access audit records, including through direct backend requests.
+
+### FRD-07-FR-011 — Audit Filters
+
+**Status: Recommended**
+
+The Owner should be able to filter records by:
+
+- Date range.
+- Shop.
+- Actor.
+- Staff member.
+- Customer.
+- Actor role.
+- Event category.
+- Event type.
+- Activity status.
+- Milestone achievement.
+- Gift allocation source.
+
+Supported filter combinations shall be documented in the technical specification.
+
+### FRD-07-FR-012 — Audit Search
+
+**Status: Recommended**
+
+The Owner should be able to search using:
+
+- Bill number.
+- Customer UID.
+- Staff UID.
+- Audit event ID.
+- Check-in ID.
+- Gift allocation ID.
+
+Name-based and partial-text search remain subject to approval and technical feasibility.
+
+### FRD-07-FR-013 — Audit Details
+
+**Status: Recommended**
+
+Selecting an audit record should open a read-only detail page.
+
+Relevant information should include:
+
+- Activity type.
+- Activity status.
+- Actor information.
+- Customer information.
+- Shop information.
+- Bill details.
+- Streak information.
+- Gift information.
+- Failure reason, where applicable.
+- Related records.
+- Timestamp.
+
+Only applicable fields shall be displayed.
+
+### FRD-07-FR-014 — Audit Immutability
+
+**Status: Confirmed**
+
+Audit records shall be immutable.
+
+The Owner, Staff and Customers shall not be permitted to:
+
+- Edit audit records.
+- Delete audit records.
+- Replace historical records.
+- Change audit timestamps.
+- Change recorded actor identities.
+- Change transaction outcomes.
+
+If an approved business correction workflow is introduced, the recommended approach is to generate a new audit event referencing the original record.
+
+Whether bill correction or reversal workflows are allowed remains unresolved.
+
+### FRD-07-FR-015 — Failed Scan Auditing
+
+**Status: Confirmed**
+
+Failed business scan attempts shall be recorded.
+
+This applies to supported scanner workflows, including Shop Check-in Scanner and Gift Bucket Scanner.
+
+Examples include:
+
+- Invalid customer QR.
+- Customer not found.
+- Customer with an ineligible active role.
+- Unauthorized shop access.
+- Invalid bill details.
+- Duplicate bill number.
+- Insufficient gift availability during allocation.
+- Failed scanner-based gift operation.
+
+A failed scan audit event shall not be represented as a successful check-in, allocation or redemption.
+
+Recommended failure metadata:
+
+- Actor UID, where available.
+- Actor role, where available.
+- Scanner type.
+- Customer UID, if successfully resolved.
+- Shop ID, where applicable.
+- Bill number, where provided.
+- Failure reason code.
+- Failure timestamp.
+- Request ID.
+
+Unresolved identities shall remain null rather than being populated with fabricated values.
+
+Raw invalid QR contents shall not be retained unnecessarily.
+
+A QR camera preview frame shall not constitute an individual business scan attempt.
+
+The precise boundary between a cancelled scan, a device-side scanning error and an auditable failed business attempt requires technical definition.
+
+For failures occurring entirely offline, the recommended implementation shall use secure retryable reporting where feasible. An attempt that never reaches a trusted service cannot be guaranteed to appear in centralized Audit Logs.
+
+### FRD-07-FR-016 — CSV Export
+
+**Status: Confirmed**
+
+The Owner shall be able to export Audit Logs in CSV format.
+
+CSV export shall:
+
+- Be accessible only to the Owner.
+- Include records from the authorized deployment only.
+- Respect applicable privacy restrictions.
+- Not modify source audit records.
+- Not expose credentials or restricted metadata.
+
+Recommended export behavior:
+
+- Export records matching the currently applied filters.
+- Include column headers.
+- Use UTF-8 encoding.
+- Include timestamps with an explicit timezone.
+- Preserve monetary values accurately.
+- Safely handle commas, quotation marks and line breaks.
+- Prevent spreadsheet formula injection from untrusted text.
+- Support generation of large exports without excessive client memory consumption.
+
+Exact export columns, maximum file size and synchronous or asynchronous generation remain implementation decisions.
+
+Excel and PDF export are not part of the confirmed requirement.
+
+### FRD-07-FR-017 — Historical Record Preservation
+
+**Status: Confirmed indefinite retention; recommended historical representation**
+
+Audit records shall be retained indefinitely, subject to the applicable privacy policy.
+
+Ordinary business changes shall not automatically delete historical audit records.
+
+Examples:
+
+- Staff removal.
+- User role change.
+- Shop renaming.
+- Gift modification.
+- Gift Library modification.
+
+The recommended implementation shall retain stable entity identifiers and approved historical snapshots.
+
+Indefinite retention shall not override legally required privacy actions or the approved account deletion policy.
+
+The exact anonymization and deletion handling for personal information remains unresolved.
+
+### FRD-07-FR-018 — Duplicate Bill Number Prevention
+
+**Status: Confirmed**
+
+The system shall reject duplicate bill numbers within the same shop.
+
+The uniqueness scope shall be:
+
+`shopId + billNumber`
+
+within the authorized white-label deployment.
+
+A bill number successfully registered for one shop shall not be registered again for that same shop, regardless of:
+
+- Customer.
+- Staff member.
+- Scanner device.
+- Transaction date.
+
+The same bill number may be registered independently for another shop.
+
+Duplicate bill validation shall occur before committing a new check-in or any associated streak progression.
+
+The system shall:
+
+1. Validate the bill number.
+2. Determine whether it already exists within the selected shop.
+3. Reject the transaction if a duplicate exists.
+4. Generate a duplicate bill rejection audit event.
+5. Return an appropriate error to the scanner.
+
+Rejected attempts shall not reserve the bill number as a successfully completed transaction.
+
+Bill-number normalization rules, including whitespace and case sensitivity, remain technical decisions requiring documentation.
+
+An idempotent retry of a previously completed request shall return the original transaction result rather than being incorrectly treated as a new duplicate bill attempt.
+
+### FRD-07-FR-019 — Audit Retention
+
+**Status: Confirmed**
+
+Audit records shall not expire solely because they have reached a particular age.
+
+No fixed-duration automatic deletion policy shall be enabled for ordinary audit records.
+
+Retention shall remain subject to:
+
+- Applicable privacy obligations.
+- Approved account deletion procedures.
+- Authorized data anonymization processes.
+- Deployment lifecycle and data governance policies.
+
+Any authorized privacy-related exception shall be managed through a separate controlled process, not through ordinary Owner audit editing or deletion functionality.
+
+Archival storage strategy and access to archived records remain technical decisions.
+
+## 10. Business Rules
+
+| ID | Business Rule | Status |
+|---|---|---|
+| AUD-BR-001 | Successful check-ins must be audited. | Confirmed |
+| AUD-BR-002 | Streak milestone achievements must be audited. | Confirmed |
+| AUD-BR-003 | Check-in records must identify scanner and customer. | Confirmed |
+| AUD-BR-004 | Check-in records must contain bill amount and bill number. | Confirmed |
+| AUD-BR-005 | Staff can scan only for assigned shops. | Confirmed |
+| AUD-BR-006 | Streak progress is scoped per shop. | Confirmed |
+| AUD-BR-007 | Gift allocation and redemption must be separately audited. | Confirmed |
+| AUD-BR-008 | Independent Gift Bucket allocation does not require a milestone. | Confirmed |
+| AUD-BR-009 | Audit timestamps should be generated by trusted backend services. | Recommended |
+| AUD-BR-010 | Audit records cannot be edited or deleted by application users. | Confirmed |
+| AUD-BR-011 | Historical actor roles should be preserved. | Recommended |
+| AUD-BR-012 | Request retries should not create duplicate success records. | Recommended |
+| AUD-BR-013 | Only the Owner can access Audit Logs. | Confirmed |
+| AUD-BR-014 | Audit data must remain isolated between deployments. | Recommended security baseline |
+| AUD-BR-015 | Audit records are retained indefinitely, subject to privacy policy. | Confirmed |
+| AUD-BR-016 | Failed business scan attempts must be audited. | Confirmed |
+| AUD-BR-017 | Duplicate bill numbers are prohibited within the same shop. | Confirmed |
+| AUD-BR-018 | Different shops may use the same bill number. | Confirmed |
+| AUD-BR-019 | Duplicate bill rejection shall not increment streak progress. | Confirmed |
+| AUD-BR-020 | Only the Owner can export Audit Logs. | Confirmed |
+| AUD-BR-021 | CSV is the required export format. | Confirmed |
+| AUD-BR-022 | All business-critical activities must be audited. | Confirmed |
+| AUD-BR-023 | A failed scan shall not create a successful business transaction. | Confirmed |
+| AUD-BR-024 | Failed transactions must not reserve bill numbers as completed transactions. | Confirmed |
+
+## 11. User Workflows
+
+### 11.1 Successful Shop Check-in
+
+1. Owner or Staff selects an authorized shop.
+2. Scanner scans the customer QR code.
+3. System identifies the customer through Firebase UID.
+4. Scanner enters bill amount and bill number.
+5. Scanner submits the check-in.
+6. Backend validates the actor, customer, shop and bill information.
+7. Backend verifies that the bill number is not already registered for the selected shop.
+8. System records the check-in.
+9. System evaluates eligible streak progression.
+10. System creates the check-in audit record.
+11. System records a milestone achievement, if applicable.
+12. Application displays the successful transaction result.
+
+The recommended implementation commits the successful check-in, bill uniqueness reservation, applicable streak changes and mandatory audit records atomically.
+
+### 11.2 Duplicate Bill Rejection
+
+1. Owner or Staff submits a check-in.
+2. Backend identifies an existing bill number within the same shop.
+3. Backend rejects the new check-in.
+4. No new check-in is created.
+5. No streak increment occurs.
+6. No new milestone or gift entitlement is created.
+7. System generates `DUPLICATE_BILL_REJECTED`.
+8. Application displays the duplicate bill error.
+
+Recommended error message:
+
+"This bill number has already been registered for this shop."
+
+### 11.3 Failed Scan
+
+1. Owner or Staff initiates an authorized scanner workflow.
+2. Scan or associated business validation fails.
+3. Backend identifies the available actor and transaction context.
+4. System records the appropriate failure event.
+5. No successful business transaction is created.
+6. Application displays the appropriate error message.
+
+Failures involving unavailable network connectivity shall follow the approved retry and reporting strategy.
+
+### 11.4 Milestone Achievement and Gift Allocation
+
+1. Customer completes an eligible visit.
+2. Customer reaches a configured milestone.
+3. System records the milestone achievement.
+4. Gift allocation remains pending Owner confirmation.
+5. Owner confirms gift allocation.
+6. System creates the gift allocation record.
+7. System records `MILESTONE_GIFT_ALLOCATED`.
+
+### 11.5 Independent Gift Bucket Scan
+
+1. Owner or assigned Staff opens a bucket in the selected authorized shop/library context.
+2. Operator opens its scanner and scans the Customer UID QR.
+3. System validates customer, current shop assignment and bucket/library relationship.
+4. Operator selects an item; no check-in bill form is shown.
+5. Check current Owner-enabled bucket permission and finalize directly; no per-allocation Owner approval for assigned Staff.
+6. Record `BUCKET_GIFT_ALLOCATED` with shop, initiator/allocator, item, source and permission context; handover remains a separate Owner event.
+
+No streak milestone is required.
+
+### 11.6 Gift Redemption
+
+1. Owner accesses an allocated gift.
+2. System validates redemption eligibility.
+3. Owner confirms physical handover.
+4. System marks the gift as redeemed.
+5. System generates `GIFT_REDEEMED`.
+
+### 11.7 Audit Investigation
+
+1. Owner opens Audit Logs.
+2. System loads authorized audit records.
+3. Owner applies available filters or search criteria.
+4. System displays matching records.
+5. Owner selects an event.
+6. System displays read-only event details.
+7. Owner reviews historical activity.
+
+### 11.8 CSV Export
+
+1. Owner opens Audit Logs.
+2. Owner optionally applies available filters.
+3. Owner selects Export CSV.
+4. System validates Owner authorization.
+5. System retrieves the permitted audit records.
+6. System generates a CSV file.
+7. Application makes the file available to the Owner.
+8. System displays the export result.
+
+## 12. Proposed Data Model
+
+### 12.1 Firestore Collections
+
+For an isolated Firebase deployment:
+
+- `auditLogs/{auditId}`
+- `shops/{shopId}/billRegistry/{billKey}`
+
+The bill registry is a recommended implementation mechanism for enforcing shop-scoped uniqueness.
+
+If multiple white-label deployments share a Firebase project, collection paths, document identifiers and authorization rules shall explicitly enforce deployment isolation.
+
+### 12.2 Audit Log Common Fields
+
+| Field | Data Type | Description |
+|---|---|---|
+| auditId | String | Unique audit event ID |
+| eventType | String | Event classification |
+| category | String | Functional domain |
+| deploymentId | String | White-label deployment |
+| actorUid | String / Null | Initiating user |
+| actorRole | String / Null | Role at event time |
+| actorType | String | User or system |
+| actorNameSnapshot | String / Null | Historical actor name |
+| customerUid | String / Null | Associated customer |
+| customerNameSnapshot | String / Null | Historical customer name |
+| shopId | String / Null | Associated shop |
+| shopNameSnapshot | String / Null | Historical shop name |
+| entityType | String | Primary affected entity type |
+| entityId | String / Null | Primary affected entity ID |
+| status | String | Activity result |
+| failureReasonCode | String / Null | Standardized rejection or failure reason |
+| correlationId | String | Related operation identifier |
+| requestId | String | Original request identifier |
+| createdAt | Timestamp | Trusted audit timestamp |
+| schemaVersion | Integer | Audit schema version |
+| metadata | Map | Event-specific metadata |
+
+Name snapshots remain subject to approval and applicable privacy policy.
+
+### 12.3 Check-in Metadata
+
+| Field | Data Type |
+|---|---|
+| checkInId | String |
+| billNumber | String |
+| billAmountMinor | Integer |
+| currencyCode | String |
+| previousVisitCount | Integer |
+| updatedVisitCount | Integer |
+| milestoneReached | Boolean |
+| milestoneIds | Array of Strings |
+
+Bill numbers should be stored as strings to preserve leading zeros and alphanumeric identifiers.
+
+Monetary values should be stored in integer minor currency units to avoid floating-point rounding errors.
+
+### 12.4 Failed Scan Metadata
+
+| Field | Data Type |
+|---|---|
+| scannerType | String |
+| attemptedOperation | String |
+| billNumber | String / Null |
+| billAmountMinor | Integer / Null |
+| failureReasonCode | String |
+| existingCheckInId | String / Null |
+
+The proposed `existingCheckInId` field may link a duplicate bill rejection to the original successful transaction where authorized and applicable.
+
+### 12.5 Proposed Failure Reason Codes
+
+- INVALID_QR
+- CUSTOMER_NOT_FOUND
+- INVALID_CUSTOMER_ROLE
+- UNAUTHORIZED_SHOP
+- STAFF_ASSIGNMENT_REVOKED
+- INVALID_BILL_NUMBER
+- INVALID_BILL_AMOUNT
+- DAILY_VISIT_LIMIT_REACHED
+- BUCKET_INDEPENDENT_ALLOCATION_DISABLED
+- DUPLICATE_BILL_NUMBER
+- GIFT_UNAVAILABLE
+- INVALID_GIFT_ALLOCATION
+- GIFT_ALREADY_REDEEMED
+- BUSINESS_VALIDATION_FAILED
+- SYSTEM_ERROR
+
+### 12.6 Gift Metadata
+
+| Field | Data Type |
+|---|---|
+| giftLibraryId | String |
+| bucketId | String / Null |
+| giftId | String |
+| giftAllocationId | String |
+| giftRedemptionId | String / Null |
+| giftNameSnapshot | String / Null |
+| allocationSource | String |
+| milestoneId | String / Null |
+| previousStatus | String / Null |
+| updatedStatus | String |
+
+### 12.7 Configuration Change Metadata
+
+| Field | Data Type |
+|---|---|
+| changedFields | Array of Strings |
+| previousValues | Map |
+| updatedValues | Map |
+
+Only allowlisted, audit-relevant fields should be retained.
+
+### 12.8 Proposed Bill Registry Model
+
+| Field | Data Type | Description |
+|---|---|---|
+| deploymentId | String | Deployment identifier |
+| shopId | String | Shop identifier |
+| billKey | String | Deterministic bill uniqueness key |
+| billNumber | String | Original bill number |
+| checkInId | String | Successful check-in reference |
+| customerUid | String | Associated customer |
+| actorUid | String | Scanner identity |
+| requestId | String | Original request |
+| createdAt | Timestamp | Registration timestamp |
+
+The bill registry must represent successfully committed bill-based check-ins.
+
+Bill key generation and normalization shall be defined consistently before implementation.
+
+The registry shall not expire while the original bill remains subject to the confirmed duplicate prevention rule.
+
+### 12.9 Proposed Audit Categories
+
+- SHOP
+- CHECKIN
+- STREAK
+- GIFT_LIBRARY
+- GIFT_ALLOCATION
+- GIFT_REDEMPTION
+- STAFF
+- AUTHENTICATION
+- CUSTOMER
+- FOLLOWERS
+- MESSAGING
+- SECURITY
+- AUDIT
+- SYSTEM
+
+### 12.10 Proposed Activity Statuses
+
+| Status | Meaning |
+|---|---|
+| SUCCESS | Intended business operation completed |
+| REJECTED | Business validation or authorization prevented completion |
+| FAILED | Operation could not complete due to an execution or system error |
+
+## 13. Example Audit Records
+
+All examples are illustrative. IDs, names, monetary amounts and milestone thresholds are not configured business values.
+
+### 13.1 Successful Shop Check-in
+
+```json
+{
+  "auditId": "audit_001",
+  "eventType": "SHOP_CHECKIN_RECORDED",
+  "category": "CHECKIN",
+  "deploymentId": "deployment_001",
+  "actorUid": "staff_001",
+  "actorRole": "STAFF",
+  "actorType": "USER",
+  "customerUid": "customer_001",
+  "shopId": "shop_001",
+  "entityType": "CHECKIN",
+  "entityId": "checkin_001",
+  "status": "SUCCESS",
+  "correlationId": "transaction_001",
+  "requestId": "request_001",
+  "createdAt": "2026-11-24T10:00:00Z",
+  "schemaVersion": 1,
+  "metadata": {
+    "checkInId": "checkin_001",
+    "billNumber": "INV-1045",
+    "billAmountMinor": 150000,
+    "currencyCode": "INR",
+    "previousVisitCount": 4,
+    "updatedVisitCount": 5,
+    "milestoneReached": true,
+    "milestoneIds": ["milestone_005"]
+  }
+}
+```
+
+### 13.2 Duplicate Bill Rejection
+
+```json
+{
+  "auditId": "audit_002",
+  "eventType": "DUPLICATE_BILL_REJECTED",
+  "category": "CHECKIN",
+  "deploymentId": "deployment_001",
+  "actorUid": "staff_002",
+  "actorRole": "STAFF",
+  "actorType": "USER",
+  "customerUid": "customer_002",
+  "shopId": "shop_001",
+  "entityType": "CHECKIN_ATTEMPT",
+  "entityId": "request_002",
+  "status": "REJECTED",
+  "failureReasonCode": "DUPLICATE_BILL_NUMBER",
+  "correlationId": "transaction_002",
+  "requestId": "request_002",
+  "createdAt": "2026-11-24T10:05:00Z",
+  "schemaVersion": 1,
+  "metadata": {
+    "scannerType": "SHOP_CHECKIN",
+    "billNumber": "INV-1045",
+    "existingCheckInId": "checkin_001"
+  }
+}
+```
+
+### 13.3 Independent Gift Allocation
+
+```json
+{
+  "auditId": "audit_003",
+  "eventType": "BUCKET_GIFT_ALLOCATED",
+  "category": "GIFT_ALLOCATION",
+  "deploymentId": "deployment_001",
+  "actorUid": "owner_001",
+  "actorRole": "OWNER",
+  "actorType": "USER",
+  "customerUid": "customer_001",
+  "shopId": "shop_001",
+  "entityType": "GIFT_ALLOCATION",
+  "entityId": "allocation_001",
+  "status": "SUCCESS",
+  "correlationId": "transaction_003",
+  "requestId": "request_003",
+  "createdAt": "2026-11-24T10:10:00Z",
+  "schemaVersion": 1,
+  "metadata": {
+    "giftLibraryId": "library_001",
+    "bucketId": "bucket_001",
+    "giftId": "gift_001",
+    "giftAllocationId": "allocation_001",
+    "allocationSource": "GIFT_BUCKET_SCAN",
+    "milestoneId": null
+  }
+}
+```
+
+The example uses mandatory shop context; Owner and Staff cannot bypass shop authorization by scanning from a shared library.
+
+Firestore timestamps shall use the native Timestamp data type.
+
+## 14. Event Correlation
+
+Related audit records should be connected through correlation IDs and business entity references.
+
+| Event | Example Correlation ID |
+|---|---|
+| SHOP_CHECKIN_RECORDED | transaction_001 |
+| STREAK_MILESTONE_REACHED | transaction_001 |
+| MILESTONE_GIFT_ALLOCATED | transaction_002 |
+| GIFT_REDEEMED | transaction_003 |
+
+Events generated within the same business operation should share a correlation ID.
+
+Subsequent independent operations shall retain their own correlation IDs while referencing the originating business entity.
+
+A gift redemption shall remain traceable to its allocation and, where applicable, the original milestone and check-in.
+
+## 15. Proposed UI Requirements
+
+### 15.1 Navigation
+
+Owner Dashboard → Audit Logs
+
+Audit Logs shall not appear in Staff or Customer navigation.
+
+### 15.2 Audit Logs Page
+
+Recommended components:
+
+- Page title.
+- Search input.
+- Date range selector.
+- Filter button.
+- Event list.
+- Export CSV button.
+- Loading indicator.
+- Empty state.
+- Error state.
+- Pagination.
+
+### 15.3 Audit List Item
+
+Recommended display:
+
+- Activity type.
+- Activity status.
+- Date and time.
+- Performed by.
+- Associated customer.
+- Associated shop.
+- Bill number.
+- Bill amount, if applicable.
+- Milestone indicator, if applicable.
+
+### 15.4 Audit Details Page
+
+Conditional sections:
+
+1. Activity information.
+2. Actor information.
+3. Customer information.
+4. Shop information.
+5. Bill details.
+6. Streak information.
+7. Gift allocation or redemption.
+8. Failure information.
+9. Configuration changes.
+10. Related records.
+
+All audit fields shall be read-only.
+
+### 15.5 Activity Status Indicators
+
+Recommended visual treatment:
+
+| Status | Indicator |
+|---|---|
+| SUCCESS | Green |
+| FAILED | Red |
+| REJECTED | Amber |
+
+Status shall also be communicated using text rather than color alone.
+
+### 15.6 Empty and Error States
+
+- No audit records available.
+- No records match the selected filters.
+- Unable to load audit records.
+- Unable to generate CSV export.
+- Access denied.
+
+### 15.7 Prohibited UI Actions
+
+The Audit Logs module shall not contain:
+
+- Edit Audit Record.
+- Delete Audit Record.
+- Clear Audit History.
+- Bulk Delete Audit Logs.
+- Manually Create Audit Record.
+
+## 16. CSV Export Specification
+
+### 16.1 Proposed CSV Columns
+
+| Column | Description |
+|---|---|
+| auditId | Audit event identifier |
+| timestamp | Activity timestamp |
+| eventType | Activity type |
+| category | Functional domain |
+| status | Activity outcome |
+| actorUid | Initiating user ID |
+| actorName | Actor name, if approved |
+| actorRole | Historical actor role |
+| customerUid | Customer ID, if applicable |
+| customerName | Customer name, if approved |
+| shopId | Shop identifier |
+| shopName | Shop name, if approved |
+| billNumber | Bill reference |
+| billAmount | Monetary amount in major units |
+| currencyCode | Transaction currency |
+| milestoneReached | Milestone indicator |
+| giftId | Gift identifier |
+| giftAllocationId | Allocation reference |
+| giftRedemptionId | Redemption reference |
+| allocationSource | Allocation type |
+| failureReasonCode | Failure or rejection reason |
+| correlationId | Related operation identifier |
+
+The final export columns shall be determined by privacy requirements and approved reporting needs.
+
+### 16.2 Proposed File Naming Convention
+
+`audit_logs_YYYY-MM-DD_HHmmss.csv`
+
+### 16.3 CSV Security
+
+The export mechanism shall not include:
+
+- Authentication credentials.
+- Firebase ID tokens.
+- Refresh tokens.
+- FCM registration tokens.
+- Raw invalid QR payloads.
+- Unrestricted internal document contents.
+- Sensitive system error details.
+
+Text fields shall be safely encoded to prevent spreadsheet formula injection.
+
+## 17. Security Requirements
+
+### 17.1 Confirmed Security Requirements
+
+- Owner-only audit access.
+- Owner-only CSV export.
+- No application-user audit modification.
+- No application-user audit deletion.
+
+### 17.2 Recommended Technical Security Baseline
+
+- Firebase Authentication establishes user identity.
+- Backend services verify active roles and shop assignments.
+- Actor identity is derived from authenticated context.
+- Client-provided actor roles are not trusted.
+- Direct client audit writes are prohibited.
+- Audit timestamps are generated server-side.
+- Audit event schemas and metadata are validated.
+- Authentication credentials and FCM tokens are never logged.
+- Firestore Security Rules enforce authorized access.
+- Firebase IAM restricts privileged infrastructure access.
+- CSV export authorization is checked server-side.
+- Audit data is isolated between deployments.
+
+Staff authorization shall be revalidated before committing a scan.
+
+Application-level immutability shall not be confused with tamper-proof infrastructure storage. Privileged Firebase administrators may possess capabilities that bypass application restrictions.
+
+Stronger infrastructure-level tamper evidence remains a separate architectural decision.
+
+## 18. Data Integrity Requirements
+
+### 18.1 Atomicity
+
+Recommended implementation:
+
+Use Firestore transactions or appropriate atomic writes for successful business operations requiring mandatory audit records.
+
+The following shop check-in changes should commit consistently:
+
+- Bill uniqueness reservation.
+- Check-in creation.
+- Eligible streak progression.
+- Milestone achievement, if applicable.
+- Mandatory success audit records.
+
+A successful check-in must not be left without its mandatory audit record.
+
+### 18.2 Duplicate Bill Concurrency
+
+The uniqueness rule must remain effective when multiple Staff members submit the same bill number simultaneously.
+
+Recommended implementation:
+
+Use a deterministic bill registry document within the shop scope and enforce its creation as part of an atomic transaction.
+
+A client-side query followed by an independent write is insufficient to guarantee uniqueness.
+
+### 18.3 Idempotency
+
+Each business operation should have a unique request identifier.
+
+Retries of the same completed request shall not create:
+
+- Duplicate check-ins.
+- Duplicate bill reservations.
+- Duplicate streak increments.
+- Duplicate milestone achievements.
+- Duplicate gift allocations.
+- Duplicate gift redemption.
+- Duplicate success audit events.
+
+A retry of the same request shall be distinguished from a genuinely new transaction using an already registered bill number.
+
+### 18.4 Historical Integrity
+
+Past audit records shall not depend exclusively on mutable user or shop profiles.
+
+Historical actor roles should remain available after role transitions.
+
+### 18.5 Rejected Transaction Handling
+
+When a transaction is rejected:
+
+- No successful business transaction shall be committed.
+- No unintended streak increment shall occur.
+- No gift allocation shall occur as a consequence of the rejected transaction.
+- No completed bill reservation shall be created.
+- The mandatory failed scan audit event shall be recorded.
+
+The failure audit mechanism must not depend on a successful commit of the rejected business mutation.
+
+If the audit storage service is unavailable, the system shall not claim that the failure record was successfully persisted. A durable retry strategy should be defined in the technical specification.
+
+### 18.6 External Service Operations
+
+For Firebase Cloud Messaging and other external service operations, distinguish:
+
+- Request creation.
+- Processing attempt.
+- Provider acceptance.
+- Failure.
+
+External message delivery cannot be treated as atomic with Firestore writes.
+
+## 19. Non-Functional Requirements
+
+| ID | Requirement |
+|---|---|
+| AUD-NFR-001 | Support paginated audit queries. |
+| AUD-NFR-002 | Minimize additional scanner latency. |
+| AUD-NFR-003 | Support chronological ordering. |
+| AUD-NFR-004 | Use appropriate Firestore indexes. |
+| AUD-NFR-005 | Support backward-compatible schema evolution. |
+| AUD-NFR-006 | Maintain bounded event metadata size. |
+| AUD-NFR-007 | Isolate records between deployments. |
+| AUD-NFR-008 | Minimize sensitive information. |
+| AUD-NFR-009 | Monitor audit storage growth and operating costs. |
+| AUD-NFR-010 | Support indefinite retention subject to privacy policy. |
+| AUD-NFR-011 | Support secure CSV export. |
+| AUD-NFR-012 | Prevent concurrent duplicate bill registration. |
+| AUD-NFR-013 | Preserve historical event integrity. |
+| AUD-NFR-014 | Prevent ordinary application-level audit modification. |
+
+Specific numerical performance targets, pagination limits and export limits remain technical decisions.
+
+Indefinite retention shall be considered when estimating Firestore storage and query costs.
+
+## 20. Edge Cases
+
+| Scenario | Expected Handling |
+|---|---|
+| Staff becomes Customer | Historical Staff activity remains attributable to the original role |
+| Customer becomes Staff | Existing customer activity remains preserved |
+| Staff assignment removed during scan | Revalidate permissions before committing |
+| Shop renamed | Historical shop remains traceable |
+| Customer name changed | Firebase UID remains the stable reference |
+| Same bill number used at same shop | Reject and audit the attempt |
+| Same bill number used at different shops | Allow, subject to other validations |
+| Same bill number used by different customers at same shop | Reject |
+| Same bill number submitted on another date at same shop | Reject |
+| Two Staff submit identical bill simultaneously | Only one new check-in may succeed |
+| Same completed request retried | Return existing result without duplicate business records |
+| Milestone reached without gift allocation | Record milestone independently |
+| Independent Gift Bucket allocation | Record allocation without requiring milestone |
+| Gift allocated but not handed over | Do not represent allocation as redemption |
+| Gift redeemed twice | Reject second redemption |
+| Invalid QR code | Record failed scan without fabricating customer identity |
+| Camera repeatedly detects the same QR frame | Do not create an audit event for every camera frame |
+| Device clock is incorrect | Use trusted backend timestamp |
+| Audit write fails during successful check-in | Do not partially commit the mandatory business transaction |
+| Network fails after commit | Retry using request identifier |
+| Scan fails entirely offline | Apply approved reporting and retry strategy |
+| Owner attempts to edit audit | Deny |
+| Owner attempts to delete audit | Deny |
+| Staff requests audit export | Deny |
+| Customer requests audit records | Deny |
+| Very old audit record | Retain subject to privacy policy |
+| User account deleted | Apply approved privacy and retention policy |
+| Owner flag changed directly in Firestore | Preserve historical actor roles; infrastructure audit coverage remains open |
+| CSV contains formula-like bill number | Safely encode the field |
+| FCM accepts broadcast | Do not treat acceptance as confirmed recipient delivery |
+
+## 21. Acceptance Criteria
+
+Acceptance criteria for confirmed requirements are mandatory.
+
+Criteria associated with recommended features become binding after approval.
+
+| ID | Scenario | Expected Result |
+|---|---|---|
+| AUD-AC-001 | Owner completes valid check-in | Audit record exists |
+| AUD-AC-002 | Assigned Staff completes valid check-in | Scanner UID and role are recorded |
+| AUD-AC-003 | Valid check-in submitted | Customer, shop, bill amount and bill number are recorded |
+| AUD-AC-004 | Customer reaches milestone | Milestone achievement is auditable |
+| AUD-AC-005 | Milestone reached without allocation | No false allocation event exists |
+| AUD-AC-006 | Owner confirms milestone gift allocation | Allocation audit event exists |
+| AUD-AC-007 | Owner completes independent Bucket allocation | Allocation audit event exists without requiring milestone |
+| AUD-AC-008 | Owner confirms gift handover | Redemption audit event exists |
+| AUD-AC-009 | Staff removed | Historical activity remains preserved |
+| AUD-AC-010 | Staff requests Audit Logs | Access denied |
+| AUD-AC-011 | Customer requests Audit Logs | Access denied |
+| AUD-AC-012 | Owner attempts audit modification | Modification denied |
+| AUD-AC-013 | Owner attempts audit deletion | Deletion denied |
+| AUD-AC-014 | Completed request retried | No duplicate success record is generated |
+| AUD-AC-015 | Owner filters by shop | Matching authorized records returned |
+| AUD-AC-016 | Owner searches by bill number | Matching authorized records returned |
+| AUD-AC-017 | Business transaction fails | No successful audit event is committed |
+| AUD-AC-018 | Another deployment requests audit data | Access denied |
+| AUD-AC-019 | Client manipulates timestamp | Trusted backend timestamp used |
+| AUD-AC-020 | Actor changes role | Historical actor roles remain unchanged |
+| AUD-AC-021 | Same shop receives duplicate bill number | New check-in rejected |
+| AUD-AC-022 | Duplicate bill rejected | Rejection audit event recorded |
+| AUD-AC-023 | Duplicate bill rejected | Streak progress remains unchanged |
+| AUD-AC-024 | Same bill number used in another shop | Allowed subject to other validations |
+| AUD-AC-025 | Same bill submitted concurrently | No more than one new check-in succeeds |
+| AUD-AC-026 | Failed scan submitted with available backend connectivity | Failure audit event exists |
+| AUD-AC-027 | Invalid QR scan | Failure reason recorded without fabricated customer identity |
+| AUD-AC-028 | Owner requests CSV export | Authorized CSV file generated |
+| AUD-AC-029 | Staff requests CSV export | Access denied |
+| AUD-AC-030 | Customer requests CSV export | Access denied |
+| AUD-AC-031 | CSV exported | Original audit records remain unchanged |
+| AUD-AC-032 | Audit record exceeds a fixed age | Record is not automatically deleted solely because of age |
+| AUD-AC-033 | Same bill submitted by another customer at same shop | Rejected |
+| AUD-AC-034 | Same bill submitted on another date at same shop | Rejected |
+| AUD-AC-035 | Same successful request retried | Original result returned rather than duplicate bill rejection |
+| AUD-AC-036 | Failed transaction contains unused bill number | Bill number is not reserved as a successful transaction |
+| AUD-AC-037 | CSV contains untrusted formula-like text | Text is safely encoded |
+| AUD-AC-038 | FCM accepts broadcast | Event indicates provider acceptance, not confirmed delivery |
+
+## 22. Dependencies and Cross-Domain Responsibilities
+
+| Domain | Responsibility |
+|---|---|
+| Shop Management | Shop identity and configuration |
+| Check-in | Customer scan and bill-based transaction validation |
+| Streak Management | Eligible visit progression and milestone calculation |
+| Gift Library | Gift and Bucket identification |
+| Gift Allocation | Gift allocation source and lifecycle |
+| Gift Redemption | Physical handover confirmation |
+| Authentication | Actor identity and active role |
+| Staff Management | Shop assignment authorization |
+| Customer Profile & QR Identity | Customer Firebase UID |
+| Followers & Messaging | Shop follower and broadcast information |
+| Audit Logs | Recording, historical preservation, authorized retrieval and export |
+
+The originating domain remains responsible for business validation.
+
+Audit Logs shall not independently:
+
+- Calculate streak progress.
+- Allocate gifts.
+- Redeem gifts.
+- Modify Staff permissions.
+- Subscribe users to Firebase Topics.
+- Change customer roles.
+
+Shop-scoped bill uniqueness is a cross-domain requirement that shall also be enforced by the Shop Check-in domain.
+
+## 23. Business Decision Register
+
+### 23.1 Resolved Business Decisions
+
+| Original ID | Decision | Resolution |
+|---|---|---|
+| AUD-OQ-001 | Who can view Audit Logs? | Owner only |
+| AUD-OQ-002 | Which domains should be audited? | All business-critical activities |
+| AUD-OQ-003 | Should unsuccessful scans be recorded? | Yes |
+| AUD-OQ-004 | Should duplicate bill numbers be rejected? | Yes, within the same shop |
+| AUD-OQ-006 | How long should audit records be retained? | Indefinitely, subject to privacy policy |
+| AUD-OQ-007 | Can Owner export audit records? | Yes, CSV |
+| AUD-OQ-009 | Should gift allocation and redemption be audited? | Both |
+| AUD-DEC-008 | Can Owner edit or delete audit records? | No, immutable |
+
+### 23.2 Remaining Open Business Decisions
+
+Rows explicitly marked CLOSED are resolved against KB v3.6. Other questions remain unresolved; proposed defaults are in P-09/P-22/P-24/P-25 of the central register.
+
+| ID | Decision Required | Recommended Option |
+|---|---|---|
+| AUD-OQ-005 | Can bill details be corrected after check-in? | Separate correction workflow with a new audit event |
+| AUD-OQ-008 | Should login and logout activities be recorded? | Security-relevant authentication events only |
+| AUD-OQ-010 — CLOSED | Should Gift Bucket allocation require check-in bill details? | No check-in bill prompt; KB §8 |
+| AUD-OQ-011 — CLOSED | Should independent Gift Bucket allocation require a shop? | Required authorized shop; KB §8 |
+| AUD-OQ-012 | Should individual follower changes be audited? | Yes |
+| AUD-OQ-013 | Should broadcast message contents be retained? | Retain broadcast reference and necessary metadata |
+| AUD-OQ-014 | Should direct Firestore administrative changes be audited? | Infrastructure-level audit logging |
+| AUD-OQ-015 | Should Staff have their own transaction history outside Audit Logs? | No, retain the restricted Staff interface |
+| AUD-OQ-016 | How should account deletion affect historical audit data? | Approved retention and anonymization policy |
+| AUD-OQ-017 | Should every streak increment generate a separate event? | Store progress in check-in audit; separate milestone event |
+| AUD-OQ-018 | Should audit records use historical name snapshots? | Yes, subject to privacy policy |
+
+Gift reversal functionality and its associated audit event remain unresolved.
+
+Owner-only Audit Logs access is finalized and shall not be reopened through the separate Staff transaction history question.
+
+### 23.3 Technical Decisions Pending
+
+- Bill number normalization.
+- Deterministic bill uniqueness key generation.
+- Firestore collection architecture.
+- Firestore composite indexes.
+- Approved searchable fields.
+- Supported filter combinations.
+- Pagination size.
+- CSV field selection.
+- CSV export size limits.
+- Large export generation strategy.
+- Failed offline scan reporting.
+- Audit archival strategy.
+- Audit storage cost management.
+- Historical metadata representation.
+- Authentication and role verification implementation.
+
+These are implementation decisions, not newly confirmed business requirements.
+
+## 24. MVP Scope
+
+### 24.1 Mandatory MVP Capabilities
+
+- Automatic audit generation for business-critical activities.
+- Successful shop check-in auditing.
+- Scanner and customer identification.
+- Shop identification.
+- Bill amount and bill number capture.
+- Shop-scoped duplicate bill rejection.
+- Failed scan auditing.
+- Streak milestone auditing.
+- Milestone gift allocation auditing.
+- Independent Gift Bucket allocation auditing.
+- Gift redemption auditing.
+- Owner-only Audit Logs access.
+- Immutable audit records.
+- Owner-only CSV export.
+- Indefinite audit retention subject to privacy policy.
+
+### 24.2 Recommended MVP Implementation Capabilities
+
+- Centralized backend audit service.
+- Trusted backend timestamps.
+- Atomic business transactions.
+- Concurrency-safe bill uniqueness.
+- Idempotent requests.
+- Audit details page.
+- Basic filters.
+- Bill number search.
+- Pagination.
+- Historical role preservation.
+- Cross-domain event correlation.
+- Standardized failure reason codes.
+
+### 24.3 Deferred or Pending Approval
+
+- Advanced fraud detection.
+- Automated suspicious activity alerts.
+- Advanced analytics.
+- Excel and PDF exports.
+- Automated archival workflows.
+- Authentication session logging.
+- Staff performance reports.
+- Separate Staff transaction history.
+- Tamper-evident external audit storage.
+- Bill correction and reversal workflows.
+
+## 25. Definition of Done
+
+The Audit Logs module shall be considered complete when:
+
+- All confirmed requirements are implemented.
+- All approved business-critical activities generate accurate audit records.
+- Successful check-ins are traceable to their actor, customer, shop and bill.
+- Duplicate bill numbers are rejected within the same shop.
+- Concurrent submissions cannot bypass duplicate bill validation.
+- Failed scans are auditable.
+- Milestone achievements are distinguishable from gift allocations.
+- Gift allocation and redemption are separately auditable.
+- Only the Owner can retrieve or export Audit Logs.
+- Audit records cannot be edited or deleted through the application.
+- CSV export operates securely.
+- Indefinite retention is enforced subject to privacy policy.
+- Historical records survive supported user role changes.
+- Applicable acceptance criteria pass.
+- Remaining business decisions are resolved or explicitly deferred.
+- Firebase data structures, indexes and security rules are documented.
+
+## 26. Completion Proposals and Cross-Domain Contract
+
+- P-22 proposes UTC timestamps, shop-local display, date/shop/actor/event filters, safe server-generated CSV and auditing export request/completion/failure. Export files get an access-controlled expiry defined by the retention policy; CSV is not a license to retain deleted personal data indefinitely.
+- P-09/P-12 propose reasoned Owner corrections and reversal events referencing originals; ordinary operations never mutate historical audit records. Bill uniqueness remains shop-scoped across dates and is not reset by a reversal.
+- P-24 / FRD-10 defines the proposed controlled privacy process. Indefinite privacy-qualified retention is confirmed; actual retention periods, jurisdiction, anonymization and backup/export purge schedules require policy approval. Owner-only audit visibility is not approval for Owner-directed privacy deletion.
+- Successful critical mutations and mandatory audits commit together or through a provably durable design. Reject/failure audits persist independently of rolled-back business writes. Offline attempts never received by a trusted backend cannot be promised as centrally recorded.
+- Confirmed daily cap: one credited visit per customer/shop/local date. Include local date/timezone and before/after counts in the proposed event envelope; use an explicit daily-limit reason, distinct from duplicate bill rejection.
+- Event names/source strings differ in illustrative legacy examples. The central register §7 maps aliases; a single physical event/schema vocabulary belongs in the TDD. This edit does not prescribe a database migration.
+
+Proposed acceptance checks: filtered CSV matches authorized scope and escapes untrusted formulas; audit-write failure leaves no successful unaudited critical mutation; privacy job cannot run without an approved policy version; replay of a correction or export request does not duplicate its business effect. Policy-dependent checks remain proposed.
+
+**End of FRD-07 — Version 1.2**

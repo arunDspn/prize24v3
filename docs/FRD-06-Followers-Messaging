@@ -1,0 +1,710 @@
+# FRD-06: Followers & Messaging
+
+**Project:** P24 — White-Label Shop Loyalty Application  
+**Technology:** Flutter, Firebase Authentication, Cloud Firestore, Firebase Cloud Messaging, Cloud Functions  
+**Version:** 1.1 — Reconciled Review Draft  
+**Status:** Confirmed baseline; subscription and completion proposals awaiting review  
+**Domain:** Followers & Messaging  
+**Dependencies:** Authentication & Roles, Customer Profile & QR Identity, Shop Management, Check-In & Streak, Audit Logs
+
+---
+
+### Reconciliation — 2026-12-01
+
+Confirmed behavior is reconciled with the consolidated KB v3.6. Recommendations remain proposals. The [decision register](P24_Pending_FRDs_Conflicts_and_Decisions.md) owns outstanding business choices and their source/status; no unanswered choice is approved by this edit. Physical collection names and event aliases below are illustrative pending the TDD.
+
+## 1. Objective
+
+Enable customers to automatically become followers of shops after their first eligible check-in, manually unfollow shops, and receive shop-specific push notifications sent by the Owner.
+
+Messaging must use Firebase Cloud Messaging (FCM) topics, with one logical topic per shop.
+
+The system shall maintain customer device registrations, synchronize FCM topic subscriptions with active follower relationships, and allow the Owner to broadcast messages to all followers of one selected shop.
+
+## 2. Confirmed Business Decisions
+
+| ID | Decision |
+|---|---|
+| BD-01 | Messaging uses Firebase Cloud Messaging. |
+| BD-02 | FCM topics are associated with individual shops. |
+| BD-03 | Customer FCM registration identifiers are stored and maintained. |
+| BD-04 | Customer devices are associated with the topics of shops they follow. |
+| BD-05 | Owner can compose and broadcast messages to all followers of a selected shop. |
+| BD-06 | Individual follower selection is not supported. |
+| BD-07 | Staff cannot compose or send messages. |
+| BD-08 | Each white-label deployment has one Owner who can manage multiple shops. |
+| BD-09 | Staff role hides customer functionality while preserving historical customer data. |
+| **BD-10** | **Customer automatically follows a shop after their first eligible check-in.** |
+| **BD-11** | **Customer can manually unfollow a shop.** |
+| **BD-12** | **Each broadcast targets one selected shop at a time.** |
+
+## 3. Scope
+
+### 3.1 In Scope
+
+- Automatic shop following after first eligible check-in
+- Manual customer unfollow
+- Shop follower list and follower counts
+- FCM device registration and maintenance
+- Per-shop topic subscriptions
+- Automatic subscription and unsubscription synchronization
+- Owner message composer
+- Per-shop broadcast messaging
+- Message records, status, and history
+- Customer notification handling
+- Staff role transitions
+- Messaging-related audit logs
+- Failure recovery and subscription reconciliation
+
+### 3.2 Recommended MVP Boundaries
+
+- Title and body text messages
+- One shop per broadcast
+- Immediate sending
+- No individual recipient selection
+- No customer-to-customer messaging
+- No Staff messaging
+- No media attachments
+- No scheduled campaigns
+
+These boundaries remain recommendations unless already confirmed elsewhere.
+
+## 4. Roles and Permissions
+
+| Function | Owner | Staff | Customer |
+|---|---|---|---|
+| View shop followers | Yes | No | No |
+| View follower count | Yes | No | Unresolved |
+| Automatically follow after eligible check-in | No | No | Yes |
+| Manually unfollow | No | No | Yes |
+| Manually re-follow | No | No | Unresolved |
+| Register device for FCM | System | System | System |
+| Compose shop message | Yes | No | No |
+| Broadcast shop message | Yes | No | No |
+| View broadcast history | Yes | No | Unresolved |
+| Receive follower notifications | No | No | Yes, when eligible |
+
+Authorization must be verified by the trusted backend using Firebase Authentication and the current Firestore role.
+
+## 5. Functional Requirements
+
+### 5.1 Automatic Follower Creation
+
+**FR-FOL-001 — First eligible check-in**
+
+When a Customer successfully completes their first eligible check-in at a shop, the system shall automatically create a follower relationship between that Customer and that Shop.
+
+No separate Follow button is required for initial follower creation.
+
+**FR-FOL-002 — Check-in dependency**
+
+Follower creation shall occur only after the check-in has been accepted as eligible by the Check-In & Streak domain.
+
+Failed, rejected, or ineligible scans must not automatically create follower relationships.
+
+**FR-FOL-003 — Unique relationship**
+
+A customer may have only one active follower relationship per shop.
+
+Repeated eligible check-ins shall not create duplicate follower records.
+
+**FR-FOL-004 — First-follow operations**
+
+After the first eligible check-in:
+
+1. Verify the Customer UID and shop ID.
+2. Check for an existing follower relationship.
+3. If no relationship exists, create an active follower record.
+4. Store the initial follow timestamp.
+5. Identify eligible registered devices.
+6. Request subscription of those devices to the shop topic.
+7. Record subscription synchronization status.
+8. Generate the applicable audit record.
+
+Follower creation must be idempotent and must not cause a successfully recorded check-in to be duplicated.
+
+**FR-FOL-005 — Relationship states**
+
+Follower records must preserve sufficient state to distinguish an active follow from a manually removed follow.
+
+Recommended statuses:
+
+- `active`
+- `unfollowed`
+
+This distinction is needed to prevent later scans from being incorrectly interpreted as a customer's first-ever visit.
+
+**FR-FOL-006 — Visits after unfollowing**
+
+The business has not yet confirmed whether a later check-in should automatically reactivate a previously unfollowed relationship.
+
+Recommended privacy-preserving behavior: preserve the unfollow state and do not automatically re-follow on subsequent check-ins.
+
+This behavior remains subject to confirmation.
+
+### 5.2 Manual Unfollow
+
+**FR-FOL-007 — Customer unfollow**
+
+A Customer shall be able to manually unfollow a previously followed shop.
+
+**FR-FOL-008 — Unfollow processing**
+
+When a Customer unfollows:
+
+1. Authenticate the Customer.
+2. Validate the existing relationship.
+3. Set follower status to `unfollowed`.
+4. Save the unfollow timestamp.
+5. Remove the Customer from active follower counts.
+6. Request unsubscription of all eligible registered devices from the shop topic.
+7. Record the change in the audit log.
+
+**FR-FOL-009 — Data preservation**
+
+Unfollowing shall not delete or reset:
+
+- Previous check-ins
+- Shop-specific streak progress
+- Milestone achievements
+- Allocated gifts
+- Redeemed gifts
+- Historical audit records
+
+The follower relationship shall remain independently managed from the loyalty and rewards records.
+
+**FR-FOL-010 — Repeated unfollow requests**
+
+If a customer is already unfollowed, subsequent requests shall not create duplicate state transitions or duplicate audit events.
+
+**FR-FOL-011 — Re-follow**
+
+The mechanism for re-following after a manual unfollow remains unresolved.
+
+### 5.3 Owner Follower List
+
+**FR-FOL-012 — Shop follower list**
+
+Owner shall select a shop and view its active followers.
+
+Recommended display fields:
+
+- Customer display name
+- Customer profile image, when available
+- First followed date
+- Customer identifier, where needed internally
+
+**FR-FOL-013 — Follower count**
+
+Follower count must represent unique Customers with an active follower relationship for the selected shop.
+
+A customer using several devices shall count as one follower.
+
+**FR-FOL-014 — Data source**
+
+The follower list and follower count shall be derived from Firestore, not from FCM topic subscriber counts.
+
+### 5.4 FCM Device Registration
+
+**FR-FCM-001 — Registration storage**
+
+The application shall obtain and persist each device's current FCM registration identifier for its authenticated customer.
+
+**FR-FCM-002 — Registration synchronization**
+
+Registration synchronization shall occur:
+
+- After successful authentication
+- On authenticated application startup
+- When the FCM registration identifier changes
+- When the device registration is renewed or replaced
+- During recovery from failed synchronization operations
+
+**FR-FCM-003 — Multiple devices**
+
+Each customer may have multiple registered devices.
+
+Each eligible device shall maintain the shop subscriptions corresponding to the customer's active follower relationships.
+
+**FR-FCM-004 — Device data**
+
+Recommended fields:
+
+| Field | Description |
+|---|---|
+| uid | Firebase Auth UID |
+| installationId | App installation identifier |
+| registrationId | Current FCM registration identifier |
+| registrationType | Identifier type |
+| platform | Android / iOS |
+| permissionStatus | Notification permission state |
+| active | Registration eligibility |
+| createdAt | Creation timestamp |
+| updatedAt | Most recent update |
+| lastSeenAt | Last successful synchronization |
+
+**FR-FCM-005 — Token refresh**
+
+When the FCM registration changes, the backend shall reconcile the updated registration against all active follower relationships.
+
+Obsolete registration mappings shall be deactivated or cleaned up where possible.
+
+**FR-FCM-006 — Account switching**
+
+When another account signs in on a previously used device, the system shall remove subscriptions associated with the former session and apply the new account's eligible subscriptions.
+
+**FR-FCM-007 — Logout**
+
+On logout, the application and backend shall deactivate the session's customer-topic associations.
+
+Unrelated historical follower and loyalty records shall remain preserved.
+
+**FR-FCM-008 — Notification permission**
+
+Notification permissions must follow platform-specific requirements.
+
+Permission denial shall not remove follower relationships.
+
+**FR-FCM-009 — Registration maintenance**
+
+The system shall detect stale or invalid registrations and retry recoverable subscription failures.
+
+### 5.5 Shop Topic Management
+
+**FR-TOP-001 — One topic per shop**
+
+Each shop shall have one unique follower messaging topic.
+
+Recommended naming:
+
+`shop_{shopId}`
+
+Where deployments share a Firebase project, topic identifiers should also include a tenant namespace.
+
+**FR-TOP-002 — Automatic subscription**
+
+When a Customer becomes an active follower through their first eligible check-in, all currently eligible registered devices shall be synchronized to the selected shop's topic.
+
+**FR-TOP-003 — Automatic unsubscription**
+
+When a Customer manually unfollows a shop, all relevant device registrations shall be unsubscribed from that shop topic.
+
+The customer's other shop subscriptions shall remain unchanged.
+
+**FR-TOP-004 — Multiple shops**
+
+A customer may simultaneously follow multiple shops.
+
+Each shop shall maintain an independent follower relationship and topic association.
+
+**FR-TOP-005 — Backend management**
+
+A trusted backend shall initiate topic subscription and unsubscription operations based on authoritative Firestore follower records.
+
+Clients must not have permission to directly modify another customer's follower or topic synchronization records.
+
+**FR-TOP-006 — Reconciliation**
+
+Topic subscriptions shall be reconciled after registration updates, authentication transitions, and role transitions.
+
+**FR-TOP-007 — Staff role transition (PROPOSED P-16; KB O-10 remains OPEN)**
+
+When a Customer becomes Staff:
+
+- Preserve all customer follower relationships.
+- Remove eligibility for follower-topic delivery.
+- Hide customer-facing follower functionality.
+- Do not delete historical loyalty records.
+
+When Staff returns to Customer:
+
+- Restore subscriptions for active follower relationships.
+- Do not restore subscriptions for shops marked as unfollowed.
+
+**FR-TOP-008 — Shop lifecycle**
+
+Inactive or deleted shops shall not accept new broadcasts.
+
+Existing subscriptions shall be cleaned up according to the shop lifecycle policy.
+
+### 5.6 Owner Message Composer
+
+**FR-MSG-001 — Per-shop messaging**
+
+The Owner shall select exactly one shop as the target for each broadcast.
+
+**FR-MSG-002 — Recipient audience**
+
+The recipient target shall be the selected shop's FCM topic.
+
+The Owner shall not manually select individual Customers, provide a list of device tokens, or combine multiple shops into one broadcast operation.
+
+**FR-MSG-003 — Message content**
+
+Recommended MVP fields:
+
+- Selected shop
+- Message title
+- Message body
+
+Exact field limits remain unresolved.
+
+**FR-MSG-004 — Send validation**
+
+Before initiating the broadcast, the backend shall validate:
+
+1. Current Owner authorization.
+2. Shop ownership.
+3. Shop existence and active status.
+4. Messaging eligibility.
+5. Required message content.
+6. Unique send request identifier.
+7. Valid topic mapping.
+
+**FR-MSG-005 — Message delivery**
+
+After the Owner confirms sending:
+
+1. Create a message record.
+2. Associate it with the selected shop.
+3. Mark the request queued or processing.
+4. Send the message to the selected FCM shop topic.
+5. Record the FCM response.
+6. Update the message status.
+7. Save an audit record.
+
+**FR-MSG-006 — Message status**
+
+Recommended statuses:
+
+- `queued`
+- `processing`
+- `accepted_by_fcm`
+- `failed`
+- `unknown`
+
+FCM acceptance does not guarantee delivery or reading by every follower.
+
+**FR-MSG-007 — Message history**
+
+The Owner shall be able to view previous broadcast records for each shop.
+
+Recommended fields include title, body, sender, shop, timestamp, and send status.
+
+**FR-MSG-008 — Duplicate prevention**
+
+Repeated submissions with the same send request identifier shall not intentionally create duplicate messages.
+
+Unknown delivery outcomes shall be handled without assuming that a retry is always safe.
+
+### 5.7 Customer Notification Handling
+
+**FR-NOT-001 — Notification receipt**
+
+Customer devices with eligible topic subscriptions shall be able to receive shop announcements, subject to FCM delivery and operating-system settings.
+
+**FR-NOT-002 — Foreground handling**
+
+The application shall process incoming foreground notifications without unintended duplicate presentation.
+
+**FR-NOT-003 — Notification navigation**
+
+When a customer taps a notification, the application should navigate to the associated shop or approved message destination.
+
+Role authorization must be checked before opening customer-only screens.
+
+**FR-NOT-004 — Notification payload**
+
+Recommended metadata:
+
+- messageId
+- shopId
+- notificationType
+- title
+- body
+- createdAt
+
+Sensitive customer information and device registration identifiers must not be included in notification payloads.
+
+## 6. Firestore Data Model
+
+### 6.1 Follower Relationships
+
+Recommended collection:
+
+`follows/{shopId_uid}`
+
+```json
+{
+  "shopId": "shop_001",
+  "customerUid": "firebase_auth_uid",
+  "status": "active",
+  "followSource": "first_eligible_checkin",
+  "firstFollowedAt": "server_timestamp",
+  "updatedAt": "server_timestamp",
+  "unfollowedAt": null
+}
+```
+
+When the Customer unfollows:
+
+```json
+{
+  "status": "unfollowed",
+  "unfollowedAt": "server_timestamp",
+  "updatedAt": "server_timestamp"
+}
+```
+
+The deterministic document ID prevents duplicate follower relationships.
+
+Preserving the record allows the application to distinguish first-time visitors from previously unfollowed Customers.
+
+### 6.2 Device Registrations
+
+`users/{uid}/devices/{installationId}`
+
+```json
+{
+  "registrationId": "fcm_registration_token",
+  "registrationType": "fcm_token",
+  "platform": "android",
+  "permissionStatus": "authorized",
+  "active": true,
+  "createdAt": "server_timestamp",
+  "updatedAt": "server_timestamp",
+  "lastSeenAt": "server_timestamp"
+}
+```
+
+### 6.3 Shop Topic Configuration
+
+`shops/{shopId}`
+
+Relevant messaging fields:
+
+```json
+{
+  "ownerUid": "owner_uid",
+  "topicName": "shop_shop_001",
+  "messagingEnabled": true,
+  "status": "active"
+}
+```
+
+### 6.4 Topic Synchronization Records
+
+`users/{uid}/devices/{installationId}/topicSync/{shopId}`
+
+```json
+{
+  "desiredSubscribed": true,
+  "syncStatus": "synced",
+  "lastAttemptAt": "server_timestamp",
+  "lastSuccessAt": "server_timestamp",
+  "retryCount": 0
+}
+```
+
+These records track backend synchronization attempts and must not replace the authoritative follower relationships.
+
+### 6.5 Message Records
+
+`shops/{shopId}/messages/{messageId}`
+
+```json
+{
+  "shopId": "shop_001",
+  "topicName": "shop_shop_001",
+  "title": "Weekend Offer",
+  "body": "Visit us this weekend for our latest offers.",
+  "createdBy": "owner_uid",
+  "status": "accepted_by_fcm",
+  "requestId": "unique_request_id",
+  "fcmMessageId": "firebase_response_id",
+  "createdAt": "server_timestamp",
+  "sentAt": "server_timestamp"
+}
+```
+
+## 7. Backend Operations
+
+| Operation | Responsibility |
+|---|---|
+| `onEligibleCheckIn` | Create first-time follower relationship after approved check-in |
+| `unfollowShop` | Mark relationship unfollowed and initiate unsubscription |
+| `registerDevice` | Register or update Customer device |
+| `deactivateDevice` | Deactivate a device association on logout/account switch |
+| `syncDeviceTopics` | Reconcile device subscriptions with current follower data |
+| `sendShopMessage` | Validate and send a single-shop broadcast |
+| `retryTopicSync` | Retry unsuccessful topic operations |
+| `cleanupStaleDevices` | Remove or deactivate obsolete registrations |
+
+The check-in integration must be performed through a trusted backend operation and remain consistent with the Check-In & Streak FRD.
+
+## 8. Security Requirements
+
+**SEC-01:** Only the configured Owner may send broadcasts.
+
+**SEC-02:** Staff cannot initiate message sends through either UI or backend APIs.
+
+**SEC-03:** Customers cannot create Owner broadcast records or send messages.
+
+**SEC-04:** Customers may unfollow only on behalf of their authenticated UID.
+
+**SEC-05:** Follower creation must occur only after a backend-validated eligible check-in.
+
+**SEC-06:** Topic synchronization records must be protected from unauthorized modification.
+
+**SEC-07:** FCM registration identifiers must be accessible only to authorized backend processes and their authenticated owner where necessary.
+
+**SEC-08:** Firebase service credentials must remain in trusted backend environments.
+
+**SEC-09:** Firebase App Check and backend rate limiting are recommended.
+
+**SEC-10:** FCM topics must not be treated as secure, access-controlled groups. Clients can potentially subscribe to known topics. Therefore, sensitive or confidential follower-only information must not be distributed through public shop topics.
+
+## 9. Audit Requirements
+
+| Event | Required details |
+|---|---|
+| First eligible check-in creates follow | shopId, customerUid, checkInId, timestamp |
+| Customer manually unfollows | shopId, customerUid, timestamp |
+| Device registration updated | uid, installation reference, timestamp |
+| Topic synchronization failure | uid, shopId, failure reason, timestamp |
+| Broadcast requested | ownerUid, shopId, messageId, timestamp |
+| Broadcast accepted by FCM | ownerUid, shopId, messageId, response ID, timestamp |
+| Broadcast fails or becomes uncertain | ownerUid, shopId, messageId, status, timestamp |
+| Role transition affects subscriptions | uid, oldRole, newRole, timestamp |
+
+Raw FCM tokens must not appear in audit logs.
+
+## 10. Edge Cases
+
+| Scenario | Expected behavior |
+|---|---|
+| Customer's first eligible check-in at Shop A | Automatically create Shop A follower relationship |
+| Customer checks in again at Shop A | Do not create duplicate follower |
+| Customer checks in at Shop B for first time | Create separate Shop B follower relationship |
+| Customer manually unfollows Shop A | Mark unfollowed and request topic unsubscription |
+| Customer checks in after unfollowing | Re-follow behavior pending confirmation; recommended to preserve opt-out |
+| Customer uses multiple devices | Subscribe eligible devices, count one follower |
+| Customer changes phone | Synchronize the new registration |
+| FCM registration changes | Update registration and reconcile active topics |
+| Customer signs out | Remove previous session's topic associations |
+| Customer becomes Staff | Preserve follower history (confirmed); pause customer-topic delivery proposed P-16 |
+| Staff becomes Customer | Proposed P-16/P-17: restore eligible active follows only |
+| Shop becomes inactive | Prevent broadcasts and apply lifecycle cleanup |
+| Owner sends a message twice | Use request ID to avoid intentional duplicate sends |
+| Unfollow and send occur concurrently | Unsubscribe promptly, while acknowledging in-flight delivery races |
+| Topic subscription fails | Keep retryable synchronization state |
+
+## 11. Non-Functional Requirements
+
+- Follower operations must be idempotent.
+- Check-in performance must not depend on successful push notification delivery.
+- Firestore shall remain the follower source of truth.
+- FCM topic synchronization shall be recoverable.
+- Follower lists shall support pagination.
+- Device registrations shall use server-maintained timestamps.
+- Retryable failures shall use controlled backoff.
+- Failed subscription and broadcast operations shall be observable.
+- The implementation shall respect Firebase quotas and platform-specific notification behavior.
+
+## 12. Acceptance Criteria
+
+**AC-01:** A Customer's first eligible check-in at Shop A automatically creates an active follower relationship.
+
+**AC-02:** An unsuccessful or ineligible check-in does not create a follower relationship.
+
+**AC-03:** Repeated check-ins do not create duplicate follower records.
+
+**AC-04:** An active follower's eligible registered devices are associated with the selected shop topic.
+
+**AC-05:** A Customer can manually unfollow a shop.
+
+**AC-06:** Unfollowing changes the relationship state and initiates unsubscription from that shop's topic.
+
+**AC-07:** Unfollowing does not delete streaks, check-ins, gifts, or historical audit records.
+
+**AC-08:** Unfollowing Shop A does not change active follows or subscriptions for Shop B.
+
+**AC-09:** One Customer using multiple devices counts as one follower.
+
+**AC-10:** The Owner can select one shop and broadcast a message to its topic.
+
+**AC-11:** The Owner cannot select individual Customers or combine multiple shop audiences in one broadcast.
+
+**AC-12:** Staff cannot access or invoke messaging functions.
+
+**AC-13:** An FCM registration change triggers reconciliation of active subscriptions.
+
+**AC-14 (proposed P-16):** Customer-to-Staff role transition preserves follower data but deactivates follower notifications.
+
+**AC-15 (proposed P-16/P-17):** Staff-to-Customer role transition restores eligible active-follow subscriptions without restoring unfollowed relationships.
+
+**AC-16:** Every message send has a persistent record and appropriate audit entry.
+
+**AC-17:** FCM acceptance is not presented as guaranteed delivery.
+
+**AC-18:** Unauthorized attempts to send broadcasts or alter another customer's follower state are rejected.
+
+## 13. Remaining Unresolved Questions
+
+Remaining choices are tracked centrally. Proposed defaults below are reviewable specifications, not new confirmed decisions.
+
+| ID | Question | Status |
+|---|---|---|
+| OQ-04 | Should Customers have an in-app notification inbox, or is push-only sufficient? | Unresolved |
+| OQ-05 | Should messages support images, links, or attachments beyond title and body? | Unresolved |
+| OQ-06 | Should scheduled messaging be supported? | Unresolved |
+| OQ-07 | How long should message and audit history be retained? | Unresolved |
+| OQ-08 | What promotional notification consent and preference requirements apply? | Unresolved |
+| OQ-09 | How can a Customer manually re-follow after unfollowing? | Unresolved |
+| OQ-10 | Should a subsequent eligible check-in ever automatically re-follow a previously unfollowed shop? | Unresolved |
+| OQ-11 | What should the maximum message title and body lengths be? | Unresolved |
+| OQ-12 | Should Customers see follower counts or broadcast history? | Unresolved |
+
+### 13.1 Proposed Completion Rules
+
+| Register | Proposed rule; not approved |
+|---|---|
+| P-17 | Explicit unfollow persists across visits; an authenticated Customer may explicitly re-follow an existing unfollowed shop. No unsolicited re-follow and no loss of loyalty history. |
+| P-16 | Staff/Owner active roles are ineligible for customer marketing delivery; preserve relationships and reconcile every eligible installation after role changes. |
+| P-21 | Immediate text-only shop broadcast; title 1–100 and body 1–1000 characters; no attachments, scheduling, segmentation or Customer inbox for MVP. These limits are product proposals, not FCM platform maxima. |
+| P-21 | Ask for platform permission; denial does not remove follow/loyalty state. An app marketing preference controls eligible delivery. Proposed quota: 10 broadcasts/shop/day; no app-level quiet-hours scheduler for MVP. These defaults require approval. |
+| P-22 | Broadcast history visible to Owner; retain message content/status under the approved FRD-10 retention matrix; audit references/status rather than unnecessary message copies. |
+| P-25 | Following/unfollow controls inside existing Customer profile/shop-history surfaces; no public follower counts or Customer broadcast history for MVP. |
+
+Subscription synchronization is eventually consistent: opt-out or role changes can race with in-flight FCM deliveries. Reconcile desired state on every retry so stale jobs cannot resubscribe an unfollowed or ineligible installation. Follower state is not a delivery guarantee or a confidential-topic access boundary.
+
+Proposed acceptance: explicit unfollow + later eligible visit remains unfollowed; explicit re-follow restores only eligible devices; account switch removes the old account's topics; role/permission changes invalidate stale synchronization work; no raw FCM tokens enter audit/CSV. The follow/re-follow and role-pause choices await P-16/P-17 approval.
+
+## 14. Domain Dependencies
+
+| Domain | Integration |
+|---|---|
+| Authentication & Roles | Role authorization and Staff transitions |
+| Customer Profile & QR Identity | Firebase UID and Customer profile information |
+| Shop Management | Shop ownership, availability, and topic identity |
+| Check-In & Streak | First eligible check-in triggers automatic follower creation |
+| Audit Logs | Follow, unfollow, registration, and broadcast events |
+| Firebase Cloud Messaging | Per-shop broadcast delivery |
+| Cloud Functions | Secure business logic and topic synchronization |
+
+## 15. Final Business Flow
+
+**Automatic Follow**
+
+Customer completes first eligible check-in → Check-in accepted → Follower record created → Eligible device registrations synchronized → Shop topic subscription requested → Customer becomes an active follower.
+
+**Manual Unfollow**
+
+Customer selects Unfollow → Follower status becomes `unfollowed` → Shop topic unsubscription requested → Follower count updated → Historical loyalty data preserved.
+
+**Owner Messaging**
+
+Owner selects shop → Composes message → Backend validates authorization → Message sent to the selected shop topic → FCM response recorded → Audit log written.
+
+**Key architectural rule:** Firestore follower relationships represent the authoritative business state. FCM topic subscriptions are derived delivery state. An active follower relationship does not imply guaranteed notification delivery.
+

@@ -1,0 +1,9 @@
+<component name="ProjectRunConfigurationManager">
+  <configuration default="false" name="P24 - Staging" type="FlutterRunConfigurationType" factoryName="Flutter">
+    <option name="buildFlavor" value="staging" />
+    <option name="filePath" value="$PROJECT_DIR$/apps/p24/lib/main_staging.dart" />
+    <method v="2">
+      <option name="RunConfigurationTask" enabled="true" run_configuration_name="prepare-staging" run_configuration_type="ShConfigurationType" />
+    </method>
+  </configuration>
+</component>

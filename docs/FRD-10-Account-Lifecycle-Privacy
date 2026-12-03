@@ -1,0 +1,144 @@
+# FRD-10: Account Lifecycle & Privacy
+
+**Project:** P24  
+**Version:** 1.0 — 2026-12-01  
+**Status:** Complete review draft — lifecycle proposal; privacy policy and retention approval required  
+**Platform:** Flutter + Firebase  
+**Dependencies:** FRD-02 through FRD-09
+
+## 1. Purpose and Classification
+
+Specify proposed suspension, reactivation, account-deletion requests, personal-data treatment and handling of retained loyalty/reward/audit records. The [decision register](P24_Pending_FRDs_Conflicts_and_Decisions.md) owns P-24 and related proposals.
+
+The existing confirmed baseline is narrow: role changes preserve Customer data; Staff removal restores Customer; users cannot edit/delete audit records; audits are retained indefinitely **subject to privacy policy**. No exact deletion, anonymization, consent or backup-retention policy has been approved. This FRD proposes a functional contract and identifies policy inputs; it does not determine legal requirements or assert current platform compliance.
+
+## 2. Responsibilities and Access
+
+| Actor | Proposed lifecycle permission |
+|---|---|
+| Customer | Request own deletion after fresh authentication; see own request status; manage own contact/notification preferences |
+| Staff | Sign out; request account deletion through account utility, after Owner removes Staff access |
+| Owner | Manage Staff under FRD-08; request own closure/recovery through trusted operations, not ordinary self-delete |
+| Trusted lifecycle service/operator | Execute approved policy, suspension/reactivation, deletion/anonymization and retention exceptions |
+| Owner in normal Audit Logs UI | No editing/deleting records, including in response to Customer request |
+
+Account status is independent of active role. Restoring a role never silently reactivates a suspended or deleting account.
+
+## 3. Proposed Account State Model (P-24) — Not Approved
+
+| State | Meaning |
+|---|---|
+| ACTIVE | Current role can perform permitted actions |
+| SUSPENDED | Protected business mutations/recipient eligibility disabled; minimal support/status access only |
+| DELETION_REQUESTED | Request recorded; restricted status/support access; new check-ins, allocations and handovers blocked for this account |
+| DELETION_IN_PROGRESS | Policy-approved resumable cleanup underway; account cannot resume business operations |
+| DELETED | Sign-in identity removed/disabled as specified; personal data processed; only justified retained records remain |
+
+Transitions: ACTIVE ↔ SUSPENDED by authorized process; ACTIVE/SUSPENDED → DELETION_REQUESTED → DELETION_IN_PROGRESS → DELETED. A deletion request/result has its own processing status; backend failure is retryable and never means data was deleted.
+
+Proposed default: no automatic grace period or self-service cancellation. Any withdrawal before irreversible processing requires a verified support process; after deletion do not restore old privileges from cached roles or retained audit identifiers. Re-registration behavior and identity linkage remain explicit policy inputs, not automatic recovery.
+
+## 4. Proposed Functional Requirements
+
+### LIFE-P-001 — Own Deletion Request
+
+Customer opens account settings, reviews effect on identity/history/outstanding rewards, freshly authenticates, and explicitly confirms. Server derives target UID/deployment from authentication and creates an idempotent request. Deny attempts to delete another user or deployment.
+
+Provide an app entry point and a public request/support path appropriate to the approved release policy. Verify identity for requests made outside an authenticated app; a claimed email/UID alone is insufficient. Exact release requirements must be checked during release review.
+
+Show request reference and honest processing state. Never display completion on enqueue, Auth removal alone or a partial cleanup. A delayed data-retention decision must not leave ordinary business operations enabled under a misleading “deleted” state.
+
+### LIFE-P-002 — Role Restrictions
+
+- Staff request requires removal of active Staff assignments through FRD-08 before irreversible processing; retain the request and explain the required operational step. No deletion shortcut that leaves orphaned assignments.
+- Sole Owner cannot use Customer self-delete. Trusted transfer under FRD-09 or deployment closure must establish the business disposition first.
+- Removing Staff alone is never account deletion and does not trigger personal-data purge.
+- Owner cannot delete a Customer through Audit Logs. Suspension authority/defaults are separate below.
+
+### LIFE-P-003 — Suspension and Reactivation
+
+Proposed default: trusted lifecycle operations can suspend/reactivate accounts after a documented, audited support/security review; no new Owner arbitrary-Customer-suspension screen for MVP. Owner manages Staff removal through FRD-08.
+
+Suspension blocks check-in/reward receipt, privileged actions and customer marketing delivery. Preserve data and earned terms pending policy disposition. Reactivation requires authorization, current role/assignment validation and permission-aware device reconciliation; never restore expired/revoked privileges merely from prior state.
+
+### LIFE-P-004 — Outstanding Rewards
+
+Before deletion processing, classify earned/unallocated milestones, allocated/unredeemed gifts, and redeemed history. Proposed default: after verified deletion confirmation, cancel unfulfilled rewards with reason, release any reserved stock once, and preserve a minimal transaction record as justified. A redeemed gift is not automatically restocked because its recipient deletes an account.
+
+This proposal requires explicit business/policy review: notice of forfeiture, alternatives to settlement, and whether delayed deletion is permitted are not settled. Do not block account deletion indefinitely because the business prefers reward handover. Active deletion status prevents an Owner handing over a gift concurrently with cancellation; transactional state guards determine one outcome.
+
+### LIFE-P-005 — Personal-Data Processing
+
+Enumerate records by UID/deployment, including profile/contact/provider copies, device registrations, follows, check-ins, entitlements, allocations, redemption references, audit snapshots, exports, backups and support requests. Remove/anonymize each according to an approved policy version and retention basis.
+
+Separate ordinary append-only audit access from authorized privacy processing. Proposed design: minimize personal fields in immutable events and keep removable identity mapping separately. Stable UIDs/references can remain personal identifiers; hashing or deleting a name alone must not be labeled complete anonymization without review. Historical schema/snapshot cleanup may require a separately authorized backend procedure.
+
+Retain transaction integrity and record a privacy-process result without copying deleted PII into the new audit. A retained business reference must not allow re-identification through another undeleted collection unless explicitly justified by policy.
+
+### LIFE-P-006 — Authentication, Devices and Sessions
+
+Revoke operational sessions/roles, disable/delete Auth identity under the approved sequence, deactivate FCM registrations and request topic cleanup across installations. Keep any minimal control record needed to deny stale sessions while processing. Firebase Auth deletion alone is insufficient cleanup of Firestore/storage/provider copies.
+
+Shared-device/account switching must not attach the removed account's follows to another user. Push cleanup may be eventual; do not promise recall of in-flight notifications or third-party device copies.
+
+### LIFE-P-007 — Completion and Retry
+
+Use a resumable job with per-data-class checkpoints, policy version, request ID, outcome and restricted operator access. Retrying a stage must not cancel a gift or release stock twice. Do not mark complete while an unapproved retention decision or required processing stage is outstanding.
+
+Completion reports what was erased/anonymized, what remains with approved basis, and any backup/export expiry schedule. Never include a full erased profile in completion evidence. Auth identity deletion should not prevent a verified requester receiving status through the approved support channel.
+
+## 5. Proposed Retention Matrix — Exact Periods Not Approved
+
+No arbitrary numeric retention period is invented here. P-24 requires a named policy owner, jurisdiction, retention basis, duration, exceptions and implementation schedule for every data class before release.
+
+| Data class | Proposed action on verified deletion | Policy input / constraint |
+|---|---|---|
+| Auth account/sessions | Revoke and remove identity under controlled process | Provider behavior and safe processing order |
+| Profile, phone, email/photo copies | Delete unless a specific approved exception applies | Storage copies and support verification needs |
+| Device/FCM registrations | Deactivate, unsubscribe and erase mapping | Retry window and in-flight delivery |
+| Follower relationships | Disable delivery and remove/anonymize customer reference | Prevent resurrected subscriptions from delayed jobs |
+| Check-ins/bill registry | Retain minimal justified transaction/uniqueness data; de-identify where possible | Bill uniqueness is confirmed across dates; privacy treatment of bill/customer links requires review |
+| Earned/unfulfilled rewards | Proposed cancellation/stock release, then minimal record | Approved notice and settlement policy |
+| Redeemed gifts/physical stock history | No automatic return; minimize personal reference | Approved transaction-retention basis |
+| Audit events/snapshots | Indefinite only as privacy-qualified; controlled minimization/anonymization/deletion where required by approved policy | Confirmed immutability for app users; no unconditional lifetime PII retention |
+| Broadcast content/operational logs | Apply approved duration; avoid unnecessary Customer PII | P-22 and operational retention |
+| Generated exports/temp files | Revoke server access/expire under approved schedule | Downloaded external copies need separate handling |
+| Backups | Age out under approved schedule; prevent restored data reactivating deleted accounts | Backup expiry/restore procedure and evidence |
+| Lifecycle request/control evidence | Minimum proof needed for processing/status/retention | Access, duration and identifier minimization |
+
+This matrix defines review questions and intended handling, not legal permission to retain data. Numeric periods, deletion processing targets, export expiry, backup purge and anonymization mechanics remain launch blockers under P-24.
+
+## 6. Notification Consent and Data Access
+
+P-21 proposes separate device OS permission and app marketing preference. Denial does not remove loyalty/follows; opt-out changes derived delivery eligibility. P-16 proposes pausing Customer messaging while Staff.
+
+Profile corrections are under FRD-04. Scope of formal personal-data access/export requests is an additional P-24 policy input; Owner CSV audit export is not a Customer privacy-data export mechanism. No new Customer audit-log access is granted.
+
+## 7. Audit and Security
+
+Proposed events: account suspended/reactivated, deletion requested/started/completed/failed, reward cancelled for deletion, privacy processing approved/performed. Record authenticated actor/operator, request/policy version, affected deployment, safe references, outcome, reason and server timestamps. Minimize personal fields and do not log raw credentials, phone codes or provider tokens.
+
+No ordinary client invokes arbitrary purge/anonymization. Trusted service checks approved policy/operator authority and state transitions. Every cleanup query is deployment-scoped. Infrastructure access and restore handling belong in TDD/runbooks.
+
+## 8. Proposed Acceptance Criteria — Binding After Approval
+
+| ID | Scenario and expected result |
+|---|---|
+| LIFE-AC-001 | Customer cannot submit a deletion for another UID/deployment |
+| LIFE-AC-002 | Stale authentication alone cannot delete; fresh verified confirmation is required |
+| LIFE-AC-003 | Staff removal preserves history; it does not run deletion cleanup |
+| LIFE-AC-004 | Active Staff/Sole Owner deletion follows assignment/transfer/closure controls |
+| LIFE-AC-005 | Requested/in-progress/deleted account cannot receive new visits/gifts or marketing subscriptions |
+| LIFE-AC-006 | Repeated deletion/cleanup releases reserved stock at most once |
+| LIFE-AC-007 | Concurrent handover versus deletion cancellation produces one valid gift/stock outcome |
+| LIFE-AC-008 | No privacy job starts without approved policy version and per-data-class handling |
+| LIFE-AC-009 | Partial/Auth-only cleanup reports processing/failed, never complete |
+| LIFE-AC-010 | Privacy exception records basis and remaining data; no ordinary Owner audit editing becomes available |
+| LIFE-AC-011 | Backup restore cannot reactivate deleted role/device subscriptions |
+| LIFE-AC-012 | Suspension/reactivation rechecks role/status and preserves authorized history |
+
+## 9. Review Gates
+
+P-24 requires policy owner/jurisdiction, legal basis/periods, privacy notice, identity proof, Staff/Owner deletion restrictions, outstanding-gift treatment, data-request support, deletion timing, export/backup expiry and restore behavior. P-09/P-12 cover correction/restocking; P-22 covers operational message/audit details; P-23 covers Owner transfer/closure.
+
+This FRD is complete as a review draft. Privacy-dependent features and release readiness remain blocked on those approvals; this local documentation work does not approve retention law or perform any live data deletion.

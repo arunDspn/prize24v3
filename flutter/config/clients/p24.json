@@ -1,0 +1,14 @@
+{
+  "clientId": "p24",
+  "appName": "P24",
+  "hostApp": "p24",
+  "theme": "P24Theme",
+  "environments": {
+    "development": {
+      "firebaseProjectId": "p24-v3",
+      "functionsRegion": "asia-south1",
+      "androidPackageName": "com.prize24.p24.dev",
+      "iosBundleId": "com.prize24.p24.dev"
+    }
+  }
+}

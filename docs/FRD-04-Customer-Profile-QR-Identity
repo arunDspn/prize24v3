@@ -1,0 +1,134 @@
+# FRD-04: Customer Profile & QR Identity
+
+**Project:** P24  
+**Version:** 1.0 — 2026-12-01  
+**Status:** Complete review draft — confirmed baseline plus proposed defaults  
+**Platform:** Flutter + Firebase  
+**Dependencies:** FRD-01 Shops, FRD-02 Check-in, FRD-03 Rewards, FRD-05 Authentication, FRD-06 Followers, FRD-10 Lifecycle
+
+## 1. Purpose and Source
+
+Define the Customer's identity/profile surface and access to their own shop progress, gifts and following relationships. No standalone Customer Profile FRD was present during this review; FRD-04 fills that gap. FRD-05 is the existing Authentication document, whose filename is retained.
+
+Confirmed requirements come from consolidated KB v3.6 §§1, 3, 5, 7–10. Proposed defaults are authorized for drafting, not approved as business policy. The [decision register](P24_Pending_FRDs_Conflicts_and_Decisions.md) owns their status.
+
+## 2. Scope and Permissions
+
+| Capability | Owner | Staff | Customer |
+|---|---|---|---|
+| Personal sign-out/account utilities | Yes | Yes | Yes |
+| Customer Profile and Customer QR | No | Hidden | Own only |
+| Own per-shop progress | No | Hidden | Yes |
+| Own redeemed gift history | No | Hidden | Yes |
+| Own pending/allocated gifts | No | Hidden | Proposed P-15 |
+| Unfollow shop | No | Hidden | Own follows only |
+| Edit visit count, gift state or role | No client write | No | No |
+
+Owner/Staff account utilities do not expose preserved Customer records. Scanner lookup responses are separate, permission-checked FRD-02/03 operations, not general access to Customer profiles.
+
+## 3. Confirmed Requirements
+
+### CUS-FR-001 — Stable Identity
+
+Google/Apple sign-in resolves a Firebase Authentication UID under FRD-05. Profile, QR, check-ins, rewards and follower relationships use that identity within the branded application. Customer → Staff → Customer preserves the UID and historical records. No automatic merging by matching name/email.
+
+### CUS-FR-002 — Customer Profile
+
+Customer can open their Profile and provide an optional phone number. Registration never requires a phone number. Exact editable fields and phone verification are proposals in §4.
+
+Display only data belonging to the authenticated Customer and branded deployment. Do not expose FCM tokens, staff assignments, other customers, internal audit records or privileged configuration.
+
+### CUS-FR-003 — My QR
+
+The Customer QR payload is the Firebase UID. Do not replace it with an email, phone number, gift identifier or signed expiring payload in this release without a new decision.
+
+QR is an identifier; possession of it does not authenticate a scanner or prove presence. Both scanner workflows validate actor permissions and shop context server-side. Reinstall, re-login and role restoration must not generate a different loyalty identity.
+
+### CUS-FR-004 — Own Shop Progress
+
+Customer can retrieve their own per-shop cumulative eligible visits and achieved milestones. Clearly identify each shop; never combine counts across shops or imply consecutive-day attendance. Missed days do not reset progress. Actual thresholds come from that shop's configuration.
+
+### CUS-FR-005 — Redeemed Gifts
+
+Customer can view their own redeemed history, whose handovers were confirmed by Owner. An earned milestone or allocated item is not a redeemed gift. FRD-03 owns authoritative state changes; Customer views are read-only.
+
+### CUS-FR-006 — Following
+
+First eligible visit creates a shop follow under FRD-06. Customer can unfollow without deleting visits or gifts. Re-follow mechanics and preservation of opt-out on later visits follow the P-17 proposal until approved.
+
+### CUS-FR-007 — Role Changes
+
+Hide Customer screens while Staff is active; reject deep links to those screens. Restore own Customer records after final Staff assignment removal, including a normal empty Customer view for an invitee with no prior history. Existing history must not be cleared by an empty UI/loading result.
+
+## 4. Proposed Completion Defaults — Not Approved
+
+### CUS-P-001 — Editable Fields (P-14)
+
+Allow editing display name and optional contact phone. Provider email/photo are displayed when available; do not fabricate unavailable Apple/Google profile values. Validate nonblank display names when edited. Collect no date of birth, address or additional identifiers for MVP.
+
+If a phone is supplied, verify before labeling it verified; leaving it blank remains valid. Verification failure does not revoke an otherwise valid Google/Apple account. A phone is never a role grant or an automatic account-linking key. Phone storage/provider/verification costs require implementation review before enabling this proposal.
+
+### CUS-P-002 — Reward Presentation (P-15/P-25)
+
+Within existing Profile/Gifts surfaces, display:
+
+| Section | Source | Meaning |
+|---|---|---|
+| Pending milestone rewards | Earned entitlement | Eligible; no item necessarily allocated |
+| Available gifts | Final allocation in ALLOCATED | Awaiting Owner-confirmed handover |
+| Redeemed gifts | REDEEMED allocation | Owner confirmed delivery |
+| Other history, if enabled | CANCELLED/EXPIRED | No longer redeemable; reason/expiry shown |
+
+Show both milestone and independent origins with labels, shop, item snapshot when selected, timestamps and approved expiry. Independent gifts do not imply visit credit. A successful Staff independent allocation from an Owner-enabled bucket is available without further allocation approval; handover is still Owner-confirmed.
+
+### CUS-P-003 — History and Navigation (P-25)
+
+Provide read-only own check-in history: shop, date, bill reference/amount, credited result and correction status. Keep Customer progress, gifts and Following within existing Profile/Gifts surfaces; no extra top-level tabs or public shop-discovery screen assumed.
+
+Paginate long histories; display loading, empty, retry and unavailable-shop states. Keep historical shop identity visible after archival. Do not show stale cached gifts as confirmed redeemable without server state.
+
+### CUS-P-004 — Recipient Eligibility (P-13)
+
+Reject active Staff/Owner/suspended/deleting/deleted accounts as new reward/check-in recipients; preserved history remains. Hide Customer QR while Staff is active and reject a copied former QR server-side. Reject self-check-ins/allocations. This new-recipient policy remains proposed, distinct from confirmed role-based UI hiding.
+
+### CUS-P-005 — Privacy and Notifications (P-16/P-21/P-24)
+
+Offer notification preference/permission controls under FRD-06. Notification denial/unfollow never deletes loyalty data. Account-deletion entry points/status belong to FRD-10. Server mutations require an active authorized account; account lifecycle status is independent of role.
+
+## 5. Main Flows
+
+1. Sign in → resolve current role/status → Customer Profile → own UID QR → authorized Owner/Staff scans through FRD-02 or FRD-03.
+2. Open own shop progress → view cumulative count and milestones → proposed Pending/Available Gifts surfaces → Owner later confirms allocation/handover → view updated status.
+3. Open Following → select followed shop → Unfollow → FRD-06 preserves history and requests device-topic cleanup.
+4. Accept Staff invitation → Customer surfaces hidden, data retained → final assignment removed → Customer surfaces restored with same UID.
+
+## 6. Data and Authorization Contract
+
+Logical profile fields: `uid`, deployment, display name, provider-backed profile metadata when available, optional phone/verification state, server timestamps. Role/account status are server-managed, never writable through profile updates.
+
+Read APIs derive subject UID from authentication, not a freely supplied target UID. Use allowlisted update fields. Check-in/progress/entitlement/allocation/follower records remain owned by their respective domains; do not duplicate balances in a writable profile document.
+
+Account/profile change audit metadata must minimize PII. No QR camera images, raw provider tokens or phone verification codes enter audit logs. Historical snapshot retention follows the approved FRD-10 policy.
+
+## 7. Acceptance Criteria
+
+| ID | Scenario and expected behavior | Status |
+|---|---|---|
+| CUS-AC-001 | QR decodes to authenticated Customer Firebase UID | Confirmed |
+| CUS-AC-002 | Customer cannot read/update another profile or loyalty history | Required authorization |
+| CUS-AC-003 | Phone omitted at registration; Customer can still sign in/use QR | Confirmed |
+| CUS-AC-004 | Per-shop counts stay independent and survive gaps between visits | Confirmed |
+| CUS-AC-005 | Allocated or pending reward is never labeled redeemed | Confirmed state distinction |
+| CUS-AC-006 | Customer → Staff hides Customer surfaces; final removal restores same history | Confirmed |
+| CUS-AC-007 | Former Staff with no history receives empty Customer view, no reset of other records | Confirmed |
+| CUS-AC-008 | Edit profile cannot change role/status/visit count/gift state | Required authorization |
+| CUS-AC-009 | Both gift origins appear in correct pending/available/redeemed sections | Proposed P-15 |
+| CUS-AC-010 | Copied QR for active Staff recipient is rejected | Proposed P-13 |
+| CUS-AC-011 | Unverified optional phone never appears verified or grants Staff access | Proposed verification; required authorization |
+| CUS-AC-012 | Account deletion and notification preferences follow approved policies | Proposed P-21/P-24 |
+
+## 8. Review Gates and Exclusions
+
+P-13, P-14, P-15, P-17, P-21, P-24 and P-25 need review. Exact UI placement is proposed; no new navigation is approved by this FRD. Excludes scanner operation, Owner/Staff management, gift mutation, provider recovery implementation and audit-log browsing.
+
+Draft is complete for review; policy-dependent features are not implementation-ready until their decisions are approved and acceptance criteria promoted.

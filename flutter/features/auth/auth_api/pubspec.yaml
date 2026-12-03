@@ -1,0 +1,25 @@
+name: auth_api
+description: Auth feature SDK contract and shared models.
+version: 0.1.0
+publish_to: none
+
+environment:
+  sdk: ">=3.13.0 <4.0.0"
+
+resolution: workspace
+
+dependencies:
+  # Re-exports auto_route, which `AuthGuard` (an AutoRouteGuard) needs. The
+  # guard lives in the contract package so a gated feature can protect its
+  # routes without depending on auth_impl.
+  dependencies:
+    path: ../../../shared/dependencies
+  feature_sdk:
+    path: ../../../shared/feature_sdk
+  flutter:
+    sdk: flutter
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  very_good_analysis: ">=10.3.0"

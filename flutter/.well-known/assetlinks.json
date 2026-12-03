@@ -1,0 +1,76 @@
+[
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.prize24.p24.dev",
+      "sha256_cert_fingerprints": [
+        "89:A2:90:9E:1B:52:93:68:02:38:65:19:4A:09:7F:1E:14:5F:C8:50:B5:AC:AE:2C:70:B7:E3:A5:DA:08:C7:5E"
+      ]
+    }
+  },
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.prize24.p24.stg",
+      "sha256_cert_fingerprints": [
+        "89:A2:90:9E:1B:52:93:68:02:38:65:19:4A:09:7F:1E:14:5F:C8:50:B5:AC:AE:2C:70:B7:E3:A5:DA:08:C7:5E"
+      ]
+    }
+  },
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.prize24.p24",
+      "sha256_cert_fingerprints": [
+        "89:A2:90:9E:1B:52:93:68:02:38:65:19:4A:09:7F:1E:14:5F:C8:50:B5:AC:AE:2C:70:B7:E3:A5:DA:08:C7:5E",
+        "RELEASE_SHA256_FINGERPRINT_PLACEHOLDER"
+      ]
+    }
+  },
+  {
+    "relation": [
+      "delegate_permission/common.get_login_creds"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.prize24.p24.dev",
+      "sha256_cert_fingerprints": [
+        "89:A2:90:9E:1B:52:93:68:02:38:65:19:4A:09:7F:1E:14:5F:C8:50:B5:AC:AE:2C:70:B7:E3:A5:DA:08:C7:5E"
+      ]
+    }
+  },
+  {
+    "relation": [
+      "delegate_permission/common.get_login_creds"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.prize24.p24.stg",
+      "sha256_cert_fingerprints": [
+        "89:A2:90:9E:1B:52:93:68:02:38:65:19:4A:09:7F:1E:14:5F:C8:50:B5:AC:AE:2C:70:B7:E3:A5:DA:08:C7:5E"
+      ]
+    }
+  },
+  {
+    "relation": [
+      "delegate_permission/common.get_login_creds"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.prize24.p24",
+      "sha256_cert_fingerprints": [
+        "89:A2:90:9E:1B:52:93:68:02:38:65:19:4A:09:7F:1E:14:5F:C8:50:B5:AC:AE:2C:70:B7:E3:A5:DA:08:C7:5E",
+        "RELEASE_SHA256_FINGERPRINT_PLACEHOLDER"
+      ]
+    }
+  }
+]

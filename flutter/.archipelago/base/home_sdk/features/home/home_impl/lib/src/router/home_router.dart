@@ -1,0 +1,25 @@
+import 'package:dependencies/auto_route.dart';
+
+import 'package:home_impl/src/presentation/home/home_page.dart';
+import 'package:home_impl/src/presentation/home_shell_page.dart';
+import 'package:home_impl/src/presentation/profile/profile_page.dart';
+import 'package:home_impl/src/presentation/settings/settings_page.dart';
+
+part 'home_router.gr.dart';
+
+/// Router configuration for home feature.
+@AutoRouterConfig()
+class HomeRouter() extends RootStackRouter {
+  @override
+  List<AutoRoute> get routes => [
+    AutoRoute(
+      page: HomeShellRoute.page,
+      path: '/home',
+      children: [
+        AutoRoute(page: HomeRoute.page, path: '', initial: true),
+        AutoRoute(page: ProfileRoute.page, path: 'profile'),
+        AutoRoute(page: SettingsRoute.page, path: 'settings'),
+      ],
+    ),
+  ];
+}

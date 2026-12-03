@@ -1,0 +1,21 @@
+name: pinisi
+description: "CLI commands for on-demand feature islands: sync the Android deferred-components setup and try a bundle locally."
+version: 0.1.0
+publish_to: "none"
+
+environment:
+  sdk: ">=3.13.0 <4.0.0"
+
+resolution: workspace
+
+
+dependencies:
+  args: ^2.7.0
+  path: ^1.9.1
+  shared_scripts:
+    path: ../shared_scripts
+  yaml: ^3.1.3
+
+dev_dependencies:
+  test: ^1.31.0
+  very_good_analysis: ">=10.3.0"

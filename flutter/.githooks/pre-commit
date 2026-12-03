@@ -1,0 +1,9 @@
+#!/bin/sh
+# Agreed conventions on the lines this commit adds (scripts/agent-harness). git diff
+# --cached here sees exactly what is committed, `git commit -a` and `-- <paths>`
+# included. Then the clone's own hook (bd's shim). Activate per clone:
+#   git config core.hooksPath .githooks
+f="$(git rev-parse --show-toplevel)/scripts/agent-harness/harness.py"
+if [ -f "$f" ] && command -v python3 >/dev/null; then python3 "$f" --staged || exit 1; fi
+h="$(git rev-parse --git-common-dir)/hooks/pre-commit"
+if [ -x "$h" ]; then exec "$h" "$@"; fi

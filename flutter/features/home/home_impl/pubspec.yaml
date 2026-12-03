@@ -1,0 +1,47 @@
+name: home_impl
+description: Home feature implementation with SDK, router, and UI.
+version: 0.1.0
+publish_to: none
+
+environment:
+  sdk: ">=3.13.0 <4.0.0"
+
+resolution: workspace
+
+dependencies:
+  auth_api:
+    path: ../../auth/auth_api
+  dependencies:
+    path: ../../../shared/dependencies
+  feature_sdk:
+    path: ../../../shared/feature_sdk
+  flutter:
+    sdk: flutter
+  home_api:
+    path: ../home_api
+  locale_core:
+    path: ../../../shared/locale_core
+  material_ui: ^1.11.1
+  p24_ui_kit:
+    path: ../../../packages/p24_ui_kit
+  router_registry:
+    path: ../../../shared/router_registry
+
+dev_dependencies:
+  auto_route_generator: ^10.6.0
+
+  build_runner: ^2.16.1
+  flutter_test:
+    sdk: flutter
+  google_fonts: ^9.0.0
+  injectable_generator: ^3.1.3
+  slang_build_runner: ^4.18.0
+  very_good_analysis: ">=10.3.0"
+
+# Declares the feature's global DI module so `monorepo_toolkit generate
+# host-registry` can regenerate the host injector's marker regions after the
+# initial post_gen wiring. `depends_on` lists packages whose GetIt types this
+# module reads.
+archipelago:
+  di_modules:
+    - class: HomeImplGlobalModule

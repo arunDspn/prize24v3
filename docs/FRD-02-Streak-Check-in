@@ -1,0 +1,497 @@
+# FRD-02: Streak & Check-in
+
+**Project:** P24  
+**Version:** 1.2  
+**Domain:** Streak & Check-in  
+**Platform:** Flutter + Firebase  
+**Status:** Reconciled review draft — confirmed baseline and proposed completion rules  
+**Dependencies:** Authentication & Roles, Shop Management, Gift & Rewards, Audit Logging
+
+### Reconciliation — 2026-12-01
+
+Confirmed behavior is reconciled with the consolidated KB v3.6. Recommendations remain proposals. The [decision register](P24_Pending_FRDs_Conflicts_and_Decisions.md) owns outstanding business choices and their source/status; no unanswered choice is approved by this edit. Physical collection names and event aliases below are illustrative pending the TDD.
+
+## 1. Purpose
+
+The Streak & Check-in domain enables authorized personnel to scan customers, record eligible shop visits, maintain shop-specific visit counts, and identify milestone achievements.
+
+**Confirmed streak model: Total eligible visits per shop.**
+
+A streak is not based on consecutive calendar days. Each qualifying check-in increases the customer's eligible visit total for that specific shop by one.
+
+Milestone achievements create eligibility for an Owner-confirmed gift allocation. They do not automatically allocate or redeem gifts.
+
+## 2. Confirmed Business Requirements
+
+1. The Owner can scan customers for check-ins at shops within the application.
+2. Staff can scan customers only at assigned shops.
+3. Scanning requires the customer's identity, bill amount, and bill number.
+4. Each accepted check-in contributes one eligible visit to the relevant shop counter.
+5. Visit counters are maintained separately for each customer and shop.
+6. The system detects configured milestone achievements.
+7. Milestone rewards require Owner confirmation before gift allocation.
+8. Gift redemption requires a subsequent Owner-confirmed handover.
+9. Check-ins and milestone achievements must be auditable.
+10. Customer streak history must survive Customer-to-Staff and Staff-to-Customer role transitions.
+11. Maximum one credited visit per customer/shop/shop-local calendar day.
+12. Duplicate bill numbers are rejected within the same shop, including across dates or customers.
+13. Owner configures per-shop milestone thresholds; each milestone is earned once per customer/shop/milestone.
+
+## 3. Confirmed Streak Calculation
+
+### STR-BR-001 — Eligible Visit Count
+
+For each customer and shop:
+
+`eligibleVisitCount = total number of accepted, qualifying check-ins for that customer at that shop`
+
+When a new qualifying visit is accepted:
+
+`eligibleVisitCount = previous eligibleVisitCount + 1`
+
+An ineligible or rejected check-in shall not change the count.
+
+### STR-BR-002 — Per-Shop Isolation
+
+The system shall track independent counters using the logical key:
+
+`tenantId + customerUid + shopId`
+
+Visits to different shops shall not be added together for milestone evaluation.
+
+**Example:**
+
+| Shop | Eligible visits | Count used for milestone |
+|---|---:|---:|
+| Shop A | 5 | 5 |
+| Shop B | 3 | 3 |
+| Shop C | 7 | 7 |
+
+The customer has independent progress at each shop. There is no combined count of 15 for a shared milestone.
+
+### STR-BR-003 — No Consecutive-Day Requirement
+
+The system shall not require visits to occur on consecutive days.
+
+A gap between visits shall not, by itself, reset the accumulated eligible visit total.
+
+**Confirmed:** At most one credited visit per customer/shop/shop-local calendar day; reject duplicate bills within a shop. The authoritative server time and shop timezone determine the day. Minimum amount, bill normalization and non-credit retention of a second distinct bill remain proposed under P-06/P-07.
+
+### STR-BR-004 — No Cross-Shop Milestone
+
+A milestone configured for Shop A shall be evaluated only against eligible visits to Shop A.
+
+Qualifying visits at Shop B shall not trigger Shop A milestones.
+
+## 4. Functional Requirements
+
+### STR-FR-001 — Open Streak Scanner
+
+The Owner or Staff shall open the scanner from a shop in their authorized Shop List.
+
+The scanner shall receive the selected shop ID.
+
+Authorization:
+
+- Owner: eligible shops belonging to the application.
+- Staff: currently assigned shops only.
+- Customer: no scanning permission.
+
+The server shall revalidate all permissions when the transaction is submitted.
+
+### STR-FR-002 — Scan Customer QR
+
+The scanner shall identify the customer using their scannable credential.
+
+The system shall:
+
+1. Read the QR credential.
+2. Validate the credential.
+3. Resolve the intended customer account.
+4. Confirm application-level identity eligibility.
+5. Display the recognized customer for confirmation.
+
+**Confirmed QR format:** The QR contains the Firebase Authentication UID (FRD-04). Treat it as an identifier, not authentication or proof of physical presence. Validate the authenticated scanner, current role/assignment, shop, recipient and bill server-side. Signed short-lived QR is a future proposal, not the current format (C-10/P-26).
+
+### STR-FR-003 — Capture Bill Information
+
+After identifying the customer, the scanner shall request:
+
+- Bill amount.
+- Bill number.
+
+The confirmation screen shall identify:
+
+- Selected shop.
+- Customer.
+- Bill amount.
+- Bill number.
+
+The operator must explicitly confirm the check-in.
+
+### STR-FR-004 — Validate Check-in
+
+Before acceptance, the backend shall validate:
+
+1. Actor authentication.
+2. Actor's active role.
+3. Shop identity and application ownership.
+4. Current shop assignment if the actor is Staff.
+5. Customer identity.
+6. Bill amount and bill number.
+7. Maximum one credited visit for this customer/shop/shop-local day.
+8. Shop-scoped bill uniqueness, across dates and customers.
+9. Request idempotency before treating a repeat as a new duplicate attempt.
+10. Additional approved visit eligibility rules.
+
+Resolve concurrent same-day and same-bill requests transactionally. A rejection creates no check-in, count, milestone or successful bill reservation, and is audited under FRD-07.
+
+An invalid request shall not update visit progress.
+
+### STR-FR-005 — Record Eligible Visit
+
+When the transaction is accepted, the system shall:
+
+1. Create one authoritative check-in record.
+2. Associate it with the customer and selected shop.
+3. Record the scanner's UID.
+4. Record the bill details.
+5. Record an authoritative server timestamp.
+6. Increase the applicable shop-specific visit count by one.
+7. Evaluate that shop's milestones.
+8. Write the required audit records.
+9. Ensure the first-visit follower relationship and a durable topic-sync request under FRD-06.
+10. Return the updated visit count and milestone result.
+
+FCM subscription/delivery runs asynchronously; its failure must not duplicate or roll back an accepted check-in. Gift selection/allocation is a separate transaction; its failure must not roll back an earned visit or entitlement.
+
+These related changes shall be committed atomically where applicable.
+
+### STR-FR-006 — Maintain Per-Shop Visit Progress
+
+The system shall maintain a separate progress record for each customer/shop combination.
+
+The record shall contain:
+
+- Customer UID.
+- Shop ID.
+- Application identifier.
+- Total eligible visits.
+- Last eligible check-in timestamp.
+- Last updated timestamp.
+
+**Example:**
+
+Customer C100 has 4 visits at Shop A.
+
+An eligible scan at Shop A increases Shop A progress to 5.
+
+Existing progress of 2 visits at Shop B remains 2.
+
+### STR-FR-007 — Detect Milestone Achievement
+
+After an eligible check-in, the system shall evaluate the customer's updated visit count against the milestones configured for the scanned shop.
+
+If a previously unachieved applicable milestone threshold is reached:
+
+1. Create a milestone achievement record.
+2. Link it to the triggering check-in.
+3. Record the qualifying visit count.
+4. Preserve the milestone definition and threshold.
+5. Write a milestone audit event.
+6. Make the achievement available to the Gift & Rewards domain for Owner allocation.
+
+**Example using illustrative thresholds:**
+
+- Shop A has a milestone at 5 eligible visits.
+- A customer's count increases from 4 to 5.
+- The system records the 5-visit milestone achievement.
+- The associated gift remains pending Owner allocation.
+
+The number 5 is illustrative; Owner-configured shop milestone thresholds are authoritative, not hardcoded modulo values. On an ordinary visit, show success without the gift picker. On a newly reached milestone, show all active buckets of the connected library; Staff may prepare a selection, and only Owner confirms allocation. Closing the picker leaves the entitlement pending.
+
+### STR-FR-008 — Prevent Duplicate Achievements
+
+The system shall prevent duplicated milestone achievements caused by:
+
+- Repeated scan submissions.
+- Concurrent requests.
+- Network retries.
+- Repeated event processing.
+
+For a nonrepeatable milestone, the same customer/shop/milestone combination may produce only one achievement.
+
+**Confirmed KB §7.3:** Each milestone is earned once per customer/shop/milestone. Repeating cycles or resetting progress are outside the confirmed baseline. Configuration edits, retroactive awards and reward quantity remain review choices (P-08).
+
+### STR-FR-009 — Create Pending Reward Eligibility
+
+**Confirmed decision: DEC-05**
+
+A milestone achievement shall generate a record or durable event that the Gift & Rewards domain can use to create a pending reward-allocation request.
+
+The initial reward state shall be:
+
+`PENDING_OWNER_ALLOCATION`
+
+A milestone achievement shall **not** automatically create a completed gift allocation.
+
+The Owner must explicitly confirm the allocation under FRD-03.
+
+### STR-FR-010 — Preserve Separation of Events
+
+The following shall be treated as separate business events:
+
+1. `CHECK_IN_COMPLETED`
+2. `STREAK_MILESTONE_REACHED`
+3. `GIFT_ALLOCATED_FROM_MILESTONE`
+4. `GIFT_REDEEMED`
+
+FRD-02 owns events 1 and 2.
+
+FRD-03 owns events 3 and 4.
+
+A milestone may be achieved before a gift is allocated. A gift may be allocated before it is handed over.
+
+### STR-FR-011 — Expose Current Progress
+
+The backend shall support retrieval of customer/shop streak information.
+
+At minimum:
+
+- Shop ID and name.
+- Total eligible visit count.
+- Applicable milestone thresholds.
+- Achieved milestones.
+- Pending gift eligibility.
+
+FRD-04 exposes own per-shop progress and achieved milestones. Proposed pending/allocated gift presentation and navigation placement are tracked in P-15/P-25; they must not mislabel an entitlement as an allocated or redeemed item.
+
+### STR-FR-012 — Preserve History Across Role Changes
+
+When Customer becomes Staff:
+
+- Existing shop visit counts remain stored.
+- Historical check-ins remain stored.
+- Milestone achievements remain stored.
+- Customer features are hidden while the Staff role is active.
+
+When Staff is removed:
+
+- Active role returns to Customer.
+- Previous customer streak progress is available again.
+- No historical records are recreated or reset.
+
+**Proposed recipient policy (P-13):** Only active Customer accounts can receive new loyalty credit or gift allocations. Active Staff/Owner recipients and self-benefit attempts are rejected; preserved history remains intact. This proposal is distinct from the confirmed hiding of Customer UI.
+
+## 5. Main User Flows
+
+### Flow A: Ordinary Eligible Check-in
+
+1. Owner or Staff signs in.
+2. The system displays authorized shops.
+3. Operator selects Shop A.
+4. Operator opens the streak scanner.
+5. Operator scans the Customer QR.
+6. System identifies the customer.
+7. Operator enters bill amount and bill number.
+8. Operator confirms.
+9. Server validates the request.
+10. Server records the check-in.
+11. Shop A eligible visit count increases by one.
+12. System evaluates Shop A milestones.
+13. Audit information is recorded.
+14. Confirmation displays the new count.
+
+### Flow B: Milestone Reached
+
+1. Customer has 4 eligible visits at Shop A.
+2. A qualifying fifth visit is recorded.
+3. Shop A's counter becomes 5.
+4. The system detects an applicable 5-visit milestone.
+5. Milestone achievement is recorded.
+6. Gift & Rewards receives the achievement.
+7. Reward status becomes `PENDING_OWNER_ALLOCATION`.
+8. Owner later selects or confirms the applicable gift in FRD-03.
+9. Gift becomes allocated only after Owner confirmation.
+10. A later Owner-confirmed handover marks it redeemed.
+
+This example does not establish the actual milestone threshold.
+
+### Flow C: Independent Shop Counters
+
+1. Customer visits Shop A and completes a qualifying scan.
+2. Shop A eligible count increases.
+3. Customer later visits Shop B.
+4. Shop B eligible count increases.
+5. Shop A progress remains unchanged.
+
+### Flow D: Rejected or Duplicate Scan
+
+1. Operator submits a scan.
+2. Backend detects an invalid or ineligible transaction.
+3. No eligible visit is recorded.
+4. No streak counter changes.
+5. No milestone is awarded.
+6. The app displays the rejection.
+7. Record the rejected-attempt audit event under FRD-07; do not report audit persistence if the backend did not receive or durably record it.
+
+## 6. Recommended Firestore Data Model
+
+### `checkIns/{checkInId}`
+
+| Field | Purpose |
+|---|---|
+| `tenantId` | Application isolation |
+| `shopId` | Shop where visit occurred |
+| `customerUid` | Customer scanned |
+| `scannedByUid` | Owner/Staff who scanned |
+| `scannerRoleAtTime` | Historical actor role |
+| `billAmountMinor` | Amount in minor currency units |
+| `currency` | Currency code |
+| `billNumber` | Bill reference |
+| `checkedInAt` | Authoritative timestamp |
+| `shopLocalDate` | Date derived from server time in shop timezone |
+| `shopTimezoneAtEvent` | Timezone snapshot for day-boundary audit |
+| `idempotencyKey` | Duplicate-request protection |
+| `eligibilityRuleVersion` | Rule version used |
+| `resultingVisitCount` | Resulting per-shop count |
+
+### `streakProgress/{progressId}`
+
+Recommended deterministic identity based on tenant, customer, and shop.
+
+| Field | Purpose |
+|---|---|
+| `tenantId` | Application |
+| `customerUid` | Customer |
+| `shopId` | Shop |
+| `eligibleVisitCount` | Total accepted eligible visits |
+| `lastEligibleCheckInAt` | Most recent eligible visit |
+| `lastCreditedLocalDate` | Atomic daily eligibility guard |
+| `updatedAt` | Update timestamp |
+| `version` | Concurrency control, if required |
+
+### `streakMilestones/{milestoneId}`
+
+| Field | Purpose |
+|---|---|
+| `tenantId` | Application |
+| `shopId` | Shop-specific milestone |
+| `targetEligibleVisits` | Required eligible visit total |
+| `enabled` | Milestone availability |
+| `rewardPolicyId` | Optional reward policy reference |
+| `createdAt` | Creation timestamp |
+
+### `milestoneAchievements/{achievementId}`
+
+| Field | Purpose |
+|---|---|
+| `tenantId` | Application |
+| `shopId` | Shop |
+| `customerUid` | Customer |
+| `milestoneId` | Milestone |
+| `targetEligibleVisits` | Target snapshot |
+| `triggerCheckInId` | Qualifying transaction |
+| `achievedAt` | Achievement timestamp |
+| `rewardRequestId` | Link to Gift & Rewards |
+| `achievementKey` | Duplicate prevention |
+
+Reward allocation state belongs to FRD-03 rather than being independently modified from the scanner.
+
+## 7. Audit Requirements
+
+Every accepted check-in shall produce an authoritative audit record containing:
+
+- Scanner identity.
+- Customer identity.
+- Shop identity.
+- Bill amount.
+- Bill number.
+- Scan/check-in timestamp.
+- Accepted transaction ID.
+- Resulting eligible visit count.
+- Milestone achievement references, if applicable.
+
+A milestone achievement shall also be traceable to the triggering check-in and customer/shop progress.
+
+Historical audit records shall remain available after Staff removal.
+
+## 8. Security and Consistency
+
+**Required behaviour:**
+
+- Clients cannot directly increase visit counters.
+- Clients cannot create milestone achievements.
+- Clients cannot independently mark a check-in as accepted.
+- Backend authorization checks Staff shop assignments.
+- Check-ins use server timestamps.
+- Idempotency prevents duplicate transaction processing.
+- Firestore transactions or equivalent controlled backend operations maintain consistency.
+- Milestone reward requests are created through durable, retry-safe processing.
+
+The system must not treat a network timeout as proof that a check-in failed or succeeded. Transaction status should be reconciled using an authoritative request identifier.
+
+## 9. Edge Cases
+
+| Scenario | Expected behaviour |
+|---|---|
+| Staff scans at an unassigned shop | Deny |
+| Same eligible request sent twice | Count once |
+| Two scans submitted concurrently | Apply approved eligibility and atomicity rules |
+| Customer visits another shop | Update only that shop |
+| Gap of several days between visits | No reset solely due to elapsed days |
+| Invalid bill amount | Reject |
+| Missing bill number | Reject |
+| Duplicate bill within shop, any date/customer | Reject and audit; no bill reservation or count |
+| Same customer/shop/local date with distinct bills | Reject second credited visit; non-credit storage policy P-07 |
+| Milestone reached but no gift allocated | Preserve milestone and pending Owner allocation |
+| Owner delays allocation | Achievement stays recorded and pending |
+| Staff role is removed mid-scan | Revalidate and deny unauthorized confirmation |
+| Gift Bucket scan completes | No streak counter change |
+| Customer becomes Staff | Preserve all historical progress |
+| Customer role restored | Historical progress remains available |
+
+## 10. Acceptance Criteria
+
+- **STR-AC-001:** Each accepted eligible visit increases the relevant customer/shop count by exactly one.
+- **STR-AC-002:** A visit at Shop A does not increase Shop B's progress.
+- **STR-AC-003:** Consecutive-day attendance is not required.
+- **STR-AC-004:** Staff can scan only assigned shops.
+- **STR-AC-005:** Bill amount and number are required for streak scanning.
+- **STR-AC-006:** Invalid and duplicate requests do not increase progress.
+- **STR-AC-007:** Applicable milestones are detected against the shop-specific eligible visit total.
+- **STR-AC-008:** Milestone achievements are auditable and protected against duplicate processing.
+- **STR-AC-009:** A milestone generates pending reward eligibility, not automatic allocation.
+- **STR-AC-010:** Owner confirmation is required for the actual gift allocation.
+- **STR-AC-011:** Allocation does not imply redemption.
+- **STR-AC-012:** Customer-to-Staff transitions preserve all historical progress.
+- **STR-AC-013:** Independent Bucket allocations do not alter visit counters.
+- **STR-AC-014:** Simultaneous requests cannot credit two visits for the same customer/shop/local date.
+- **STR-AC-015:** The same customer may earn one visit at each of two shops on the same date.
+- **STR-AC-016:** A bill used at Shop A is rejected at A on another date/customer but may be used at Shop B.
+- **STR-AC-017:** Device-clock changes do not change the shop-local daily boundary.
+- **STR-AC-018:** Non-milestone visits never open gift selection; closing milestone selection preserves earned eligibility.
+- **STR-AC-019:** Retry of a committed request returns the original result; gift/FCM failures do not re-credit the visit.
+
+## 11. Remaining Decisions and Proposed Completion
+
+| Choice | Proposed behavior; not approved | Register |
+|---|---|---|
+| Bill validation | Required nonblank string; preserve leading zeros; trim edge whitespace; positive amount in shop currency minor units; no extra minimum | P-06 |
+| Second distinct bill that day | Reject credited check-in; keep only failure audit, no completed bill reservation | P-07 |
+| Milestone edits | Stable milestone IDs/versioned terms; prospective changes only; no automatic retroactive awards; one gift unit per milestone | P-08 |
+| Corrections/refunds | Owner reasoned compensating transaction; never erase check-in/audit or release an already-used bill for ordinary reuse | P-09 |
+| Inactivity/expiry | No cumulative progress expiry for MVP; missed days never reset progress | P-10 |
+| Recipients and UI | Active Customer recipients only; own progress and pending rewards under FRD-04 | P-13/P-15/P-25 |
+| Connectivity | Online-only committing; reconcile uncertain outcomes by request ID | P-20 |
+
+Confirmed daily cap, shop bill uniqueness, Owner-configured thresholds, and one-time milestones are closed questions; do not reopen them as configurable defaults.
+
+## 12. Out of Scope
+
+- Shop management and Staff assignment UI.
+- Gift Library management.
+- Gift allocation confirmation.
+- Gift handover/redemption confirmation.
+- Staff invitation and authentication.
+

@@ -1,0 +1,22 @@
+{
+  "appName": "P24",
+  "organization": "prize24",
+  "domain": "com",
+  "prefix": "P24",
+  "prefixCasing": "pascalCase",
+  "gitProvider": "github",
+  "networkLibrary": "dio",
+  "isUsingWebSocket": false,
+  "websocketLibrary": "dart",
+  "isUsingFirebase": true,
+  "analyticsVendors": [],
+  "isUsingFeatureFlags": false,
+  "featureFlagVendor": "none",
+  "stateManagement": "bloc",
+  "includeGenerated": false,
+  "includeIntegrationTest": true,
+  "integrationTestFramework": "patrol",
+  "monitoringVendors": [],
+  "initializeGitRepo": false,
+  "starterFeatures": ["home_sdk"]
+}

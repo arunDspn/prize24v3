@@ -1,0 +1,43 @@
+name: storage_sdk_shared_preferences
+description: SharedPreferencesAsync + FlutterSecureStorage-backed implementation of storage_sdk_api (namespace/secure/scope axes).
+version: 0.2.0
+publish_to: none
+
+environment:
+  sdk: ">=3.13.0 <4.0.0"
+  flutter: ">=3.47.0"
+
+resolution: workspace
+
+dependencies:
+  dependencies:
+    path: ../../shared/dependencies
+  flutter:
+    sdk: flutter
+  flutter_secure_storage: ^10.3.1
+  shared_preferences: ^2.5.5
+  shared_preferences_android: ^2.4.28
+  shared_preferences_platform_interface: ^2.4.2
+  storage_sdk_api:
+    path: ../storage_sdk_api
+  test_prereq:
+    path: ../../utilities/test_prereq
+
+dev_dependencies:
+  build_runner: ^2.16.1
+  flutter_test:
+    sdk: flutter
+  injectable_generator: ^3.1.3
+  mocktail: ^1.0.5
+  very_good_analysis: ">=10.3.0"
+
+archipelago:
+  di_modules:
+    - class: StorageSdkSharedPreferencesPackageModule
+  test_prerequisites:
+    - class: StorageSdkSharedPreferencesTestPrerequisite
+      reason: >-
+        SharedPreferencesStorageProvider's initializer list constructs
+        SharedPreferencesAsync, which throws with no platform registered;
+        a module that resolves StorageProvider and reads it
+        during initializeInjector().

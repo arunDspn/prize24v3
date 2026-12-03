@@ -1,0 +1,64 @@
+{
+  "login": {
+    "title": "Masuk",
+    "subtitle": "Selamat datang kembali! Silakan masuk untuk melanjutkan.",
+    "emailLabel": "Email",
+    "emailHint": "Masukkan email Anda",
+    "passwordLabel": "Kata Sandi",
+    "passwordHint": "Masukkan kata sandi Anda",
+    "forgotPassword": "Lupa Kata Sandi?",
+    "button": "Masuk",
+    "noAccount": "Belum punya akun?",
+    "signUp": "Daftar",
+    "phoneSignIn": "Masuk dengan nomor HP"
+  },
+  "register": {
+    "title": "Buat Akun",
+    "subtitle": "Daftar untuk memulai.",
+    "nameLabel": "Nama Lengkap",
+    "nameHint": "Masukkan nama lengkap Anda",
+    "emailLabel": "Email",
+    "emailHint": "Masukkan email Anda",
+    "passwordLabel": "Kata Sandi",
+    "passwordHint": "Buat kata sandi",
+    "confirmPasswordLabel": "Konfirmasi Kata Sandi",
+    "confirmPasswordHint": "Konfirmasi kata sandi Anda",
+    "button": "Buat Akun",
+    "hasAccount": "Sudah punya akun?",
+    "signIn": "Masuk"
+  },
+  "validation": {
+    "emailRequired": "Email wajib diisi",
+    "emailInvalid": "Masukkan email yang valid",
+    "passwordRequired": "Kata sandi wajib diisi",
+    "passwordTooShort": "Kata sandi minimal 8 karakter",
+    "passwordMismatch": "Kata sandi tidak cocok",
+    "nameRequired": "Nama wajib diisi"
+  },
+  "phone": {
+    "appBarTitle": "Masuk dengan HP",
+    "title": "Masuk dengan nomor HP",
+    "subtitle": "Kami akan mengirim kode 6 digit lewat SMS.",
+    "phoneLabel": "Nomor HP",
+    "phoneHint": "+6281234567890",
+    "sendCode": "Kirim kode"
+  },
+  "otp": {
+    "appBarTitle": "Verifikasi Nomor",
+    "title": "Masukkan kode",
+    "subtitle": "Kami mengirim kode 6 digit ke $phoneNumber.",
+    "semanticLabel": "Kode verifikasi 6 digit",
+    "verify": "Verifikasi",
+    "resend": "Kirim ulang kode",
+    "resendInPrefix": "Kirim ulang dalam ",
+    "resendInSuffix": " dtk"
+  },
+  "otpErrors": {
+    "invalidPhoneNumber": "Masukkan nomor dengan kode negara, misalnya +6281234567890.",
+    "rateLimited": "Terlalu banyak permintaan. Tunggu sebentar, lalu coba lagi.",
+    "expired": "Kode ini sudah kedaluwarsa. Minta kode baru.",
+    "incorrectCode": "Kode ini salah. Periksa lalu coba lagi.",
+    "networkError": "Tidak dapat terhubung ke server. Periksa koneksi Anda lalu coba lagi.",
+    "tooManyAttempts": "Terlalu banyak kode salah. Minta kode baru."
+  }
+}

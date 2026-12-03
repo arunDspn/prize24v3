@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Release builds shrink resources (isShrinkResources = true). The shrinker only
+  keeps what code or XML references directly, so a drawable that a plugin looks
+  up by name at run time (Resources.getIdentifier) is removed, and the lookup
+  silently fails in release only. List the names your app resolves this way in
+  tools:keep (comma-separated, wildcards work). The two entries below are
+  examples, not a convention: replace them with the icon names your app uses.
+    - ic_quick_action_*: icons passed to the quick_actions plugin
+    - ic_stat_onesignal_*: OneSignal notification small icon
+-->
+<resources
+    xmlns:tools="http://schemas.android.com/tools"
+    tools:keep="@drawable/ic_quick_action_*,@drawable/ic_stat_onesignal_*" />

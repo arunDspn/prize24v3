@@ -1,0 +1,33 @@
+import 'package:dependencies/auto_route.dart';
+import 'package:feature_sdk/feature_sdk.dart';
+import 'package:home_impl/src/router/home_router.dart';
+import 'package:router_registry/router_registry.dart';
+
+/// Home's boot-time declaration: its routes and its fallback claim on the
+/// app's initial path.
+///
+/// Const and dependency-free. What home does lives in `HomeSDKImpl`, a lazy
+/// singleton behind `HomeSDK`, so declaring `/home` costs one route
+/// descriptor at startup and entering home is what builds home.
+class const HomeManifest()
+    extends FeatureManifest
+    implements InitialPathProvider {
+  @override
+  InitialPathClaim get initialPathClaim =>
+      InitialPathClaim(priority: 100, resolve: () => '/home');
+
+  @override
+  void registerRoutes(RouteRegistry registry) {
+    registry.register([
+      AutoRoute(
+        page: HomeShellRoute.page,
+        path: '/home',
+        children: [
+          AutoRoute(page: HomeRoute.page, path: '', initial: true),
+          AutoRoute(page: ProfileRoute.page, path: 'profile'),
+          AutoRoute(page: SettingsRoute.page, path: 'settings'),
+        ],
+      ),
+    ]);
+  }
+}

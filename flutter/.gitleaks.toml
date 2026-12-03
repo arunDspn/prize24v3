@@ -1,0 +1,10 @@
+# Secret scan config for this repository (gitleaks; Archipelago-ihhmg).
+# The only allow-listed file is the public Android debug keystore: it signs
+# nothing distributable and is committed on purpose so every clone shares one
+# debug certificate (see .well-known/README.md). Everything else is scanned.
+[extend]
+useDefault = true
+
+[allowlist]
+description = "public Android debug keystore"
+paths = ['''(^|/)android/keystore/debug\.keystore$''']
