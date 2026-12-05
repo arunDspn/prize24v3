@@ -14,5 +14,6 @@ void importAuthGlobals(GetIt child, GetIt root) {
     // no auth screen mounted (`AuthImplGlobalModule`).
     ..registerFactory<LoginRepository>(() => root<LoginRepository>())
     // The login state holder reports a successful login to the SDK.
-    ..registerFactory<AuthSDK>(() => root<AuthSDK>());
+    ..registerFactory<AuthSDK>(() => root<AuthSDK>())
+    ..registerFactory<IdentityService>(() => root<IdentityService>());
 }

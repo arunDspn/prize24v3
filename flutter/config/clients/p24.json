@@ -5,10 +5,11 @@
   "theme": "P24Theme",
   "environments": {
     "development": {
-      "firebaseProjectId": "p24-v3",
+      "firebaseProjectId": "prize24v3",
       "functionsRegion": "asia-south1",
       "androidPackageName": "com.prize24.p24.dev",
-      "iosBundleId": "com.prize24.p24.dev"
+      "iosBundleId": "com.prize24.p24.dev",
+      "firebaseProjectNumber": "1053587140868"
     }
   }
 }

@@ -31,11 +31,11 @@ This pass completes review drafts, not implementation, live provisioning, extern
 | FRD-05 | [Authentication & Role-Based Access Control](FRD-Authentication-Role-Based-Access-Control) | Reconciled v1.1; existing filename retained; identity/session/role enforcement |
 | FRD-06 | [Followers & Messaging](FRD-06-Followers-Messaging) | Reconciled v1.1; follow/unfollow, FCM installations/topics, broadcasts |
 | FRD-07 | [Audit Logs](FRD-07-Audit-Logs) | Reconciled v1.2; immutable events, Owner read/CSV, failures |
-| FRD-08 | [Staff Management](FRD-08-Staff-Management) | New v1.0; invitations, membership, assignments/removal |
+| FRD-08 | [Staff Management](FRD-08-Staff-Management) | v1.1; shop-scoped Customer UID QR onboarding, membership, assignments/removal |
 | FRD-09 | [White-label & Owner Provisioning](FRD-09-White-Label-Owner-Provisioning) | New v1.0; branded deployment, isolation, Owner setup/recovery |
 | FRD-10 | [Account Lifecycle & Privacy](FRD-10-Account-Lifecycle-Privacy) | New v1.0; proposed suspension/deletion/retention lifecycle |
 
-FRD-05 describes authentication contracts but delegates operational invitations/membership to FRD-08. Customer presentation lives in FRD-04 and its feature domain; there is no overlapping Customer Application FRD. Owner provisioning/transfer belongs to FRD-09; privacy to FRD-10.
+FRD-05 describes authentication contracts but delegates operational QR onboarding/membership to FRD-08. Customer presentation lives in FRD-04 and its feature domain; there is no overlapping Customer Application FRD. Owner provisioning/transfer belongs to FRD-09; privacy to FRD-10.
 
 ## 3. Confirmed Reconciliation Decisions
 
@@ -56,6 +56,7 @@ FRD-05 describes authentication contracts but delegates operational invitations/
 | R-13 | Owner-only immutable audits/CSV, failed critical actions and allocation/redemption audited separately; indefinite privacy-qualified retention | KB §11; all |
 | R-14 | Current backend role/assignment enforces revocation; hidden UI/cached tokens never establish permission | KB §§2/3/12; 01/02/03/05/08/09 |
 | R-15 | Owner enables independent allocation per bucket at creation/edit; enabled bucket permits Owner/assigned Staff direct allocation, no later Owner approval per Staff allocation | User 2026-12-01; supersedes KB O-03; 01/03/05/07/08 |
+| R-16 | Customer signs in first and shows Firebase UID QR; Owner scans via Add as Staff Scanner under each shop, directly activating Staff for that shop. Invitation delivery/token/expiry/acceptance proposals are superseded; same UID/history and removal rules remain | User 2026-12-03; 01/04/05/07/08 |
 
 ### 3.1 Session Decision Evidence
 
@@ -63,6 +64,7 @@ FRD-05 describes authentication contracts but delegates operational invitations/
 |---|---|---|
 | 2026-12-01 | “Draft recommended defaults for review” | Authorizes proposals, not product approval |
 | 2026-12-01 | “owner have to enable it on bucket”, during creating/editing; “Once that is enabled, owner and staff can allocate it”; “Staff dont need permission from owner afterwards” | CONFIRMED R-15 / P-05 / D-13; replaces O-03 |
+| 2026-12-03 | “He must sign into app ... customer ... QR code of user ID - Firebase ID ... Owner can scan it ... Add as Staff Scanner ... under each shop” | CONFIRMED R-16; replaces invitation onboarding and P-18 defaults |
 
 R-15 applies to independent allocations. Owner milestone confirmation and handover remain required. Use an Owner-controlled `independentAllocationEnabled` switch: no implicit opt-in. Validate the current switch and Staff assignment server-side at commit. Disabling blocks new independent allocations without rewriting past allocations/redemptions. This switch does not restrict milestone selection.
 
@@ -101,7 +103,7 @@ Original C-01…C-12 IDs remain traceable. Drafted resolutions are not approvals
 
 ## 5. Completed Defaults for Review
 
-P-05 is CONFIRMED. Every other row remains PROPOSED. Future approval must update affected FRDs and KB together. Unavailable policy evidence is identified separately below.
+P-05 and the R-16 replacement of P-18 are CONFIRMED. Other rows remain PROPOSED. Future approval must update affected FRDs and KB together. Unavailable policy evidence is identified separately below.
 
 | ID | Drafted default / review choice | Status | Owning FRDs |
 |---|---|---|---|
@@ -122,7 +124,7 @@ P-05 is CONFIRMED. Every other row remains PROPOSED. Future approval must update
 | P-15 | Own pending entitlements, allocated/unredeemed items and redeemed history separated; both origins labeled | PROPOSED | 03/04 |
 | P-16 | Pause Customer marketing while Staff/Owner; preserve follows; restore eligible active follows only across installations | PROPOSED | 06/08 |
 | P-17 | Honor unfollow across visits; explicit authenticated re-follow of previously followed shop | PROPOSED | 06/04 |
-| P-18 | Recipient-bound single-use email + App/Universal Link; seven-day server expiry; explicit acceptance; resend invalidates old token; verified reissue for relay mismatch; no zero-shop activation | PROPOSED | 08/05 |
+| P-18 | SUPERSEDED invitation proposal. Confirmed replacement: person signs in as Customer, shows Firebase UID QR; Owner scans using Add as Staff Scanner under selected shop, activating Staff for that shop. No invitation/expiry/acceptance step | CONFIRMED R-16, user 2026-12-03 | 08/05/04/01 |
 | P-19 | Verified provider linking only; no merging by name/email; retain UID | PROPOSED details | 05/04 |
 | P-20 | Online-only check-in/allocation/handover commits; no offline business queue; reconcile uncertain request IDs | PROPOSED | 02/03/08 |
 | P-21 | Immediate text: title 1–100/body 1–1000 characters; OS permission + marketing preference; quota 10 broadcasts/shop/day; no app quiet-hours scheduler, media, scheduling or Customer inbox for MVP | PROPOSED product limits, not FCM API limits | 06 |
@@ -180,7 +182,7 @@ P-23 needs a trusted operator and accepted business-ownership evidence. P-01 nee
 | O-08 Allocated gift visibility | P-15/P-25 |
 | O-09 Re-follow | P-17 |
 | O-10 Staff marketing | P-16 |
-| O-11 Invitations | P-18/P-19 |
+| O-11 Staff onboarding | CLOSED R-16; P-18 invitation defaults superseded. P-19 provider recovery remains separate |
 | O-12 Owner recovery | P-23 |
 | O-13 Offline | P-20 |
 | O-14 Privacy/backup retention | P-24 |
@@ -230,7 +232,7 @@ Every independent allocation records shop/library/bucket/item, customer, initiat
 - [x] Draft remaining defaults for review with explicit proposal status.
 - [x] Incorporate confirmed bucket enablement/direct Staff allocation across FRDs and KB.
 - [x] Preserve C/D/O identifiers, source and status.
-- [ ] Review/approve or revise proposals other than confirmed P-05; supply policy inputs.
+- [ ] Review/approve or revise proposals other than confirmed P-05 and R-16/P-18; supply policy inputs.
 - [ ] Freeze requirements after decisions and policy blockers are settled or explicitly scoped out.
 - [ ] Derive SRS/TDD: one schema/event catalog, security rules, Functions, FCM reconciliation, release runbooks and screen details.
 - [ ] Implement and execute acceptance criteria; these drafts do not claim passing application tests.

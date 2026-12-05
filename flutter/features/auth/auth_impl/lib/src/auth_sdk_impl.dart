@@ -137,7 +137,6 @@ class AuthSDKImpl._(
         path: '/auth',
         children: [
           AutoRoute(page: LoginRoute.page, path: 'login', initial: true),
-          AutoRoute(page: RegisterRoute.page, path: 'register'),
         ],
       ),
     ]);
@@ -243,7 +242,7 @@ class AuthSDKImpl._(
     // rejected refresh token -- exactly when it is most likely) would
     // otherwise re-enter here and join the single flight it is already
     // inside, waiting for itself forever. Answer immediately instead.
-    if (SessionRefresher.isReentrantCall) return Future<bool>.value(false);
+    if (SessionRefresher.isReentrantCall) return Future<bool>.syncValue(false);
 
     // Emitted per failing request, outside the single flight: N requests
     // really did fail, and a listener counting them should see N. Only the

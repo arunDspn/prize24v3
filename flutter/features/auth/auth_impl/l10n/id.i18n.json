@@ -60,5 +60,14 @@
     "incorrectCode": "Kode ini salah. Periksa lalu coba lagi.",
     "networkError": "Tidak dapat terhubung ke server. Periksa koneksi Anda lalu coba lagi.",
     "tooManyAttempts": "Terlalu banyak kode salah. Minta kode baru."
+  },
+  "identity": {
+    "title": "P24",
+    "welcome": "Selamat datang di P24",
+    "subtitle": "Masuk untuk mengakses akun. Peran Anda diverifikasi dengan aman.",
+    "google": "Lanjutkan dengan Google",
+    "apple": "Lanjutkan dengan Apple",
+    "error": "Akun tidak dapat diverifikasi. Periksa koneksi dan pengaturan masuk, lalu coba lagi.",
+    "retry": "Coba sesi tersimpan"
   }
 }

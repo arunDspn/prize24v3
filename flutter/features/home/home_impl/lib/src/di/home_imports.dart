@@ -12,5 +12,7 @@ import 'package:dependencies/di.dart';
 /// ```
 void importHomeGlobals(GetIt child, GetIt root) {
   // The dashboard's logout button.
-  child.registerFactory<AuthSDK>(() => root<AuthSDK>());
+  child
+    ..registerFactory<AuthSDK>(() => root<AuthSDK>())
+    ..registerFactory<IdentityService>(() => root<IdentityService>());
 }

@@ -1,18 +1,18 @@
 # FRD-05: Authentication & Role-Based Access Control
 ## Module: Authentication & Role-Based Access Control
 
-**Project:** P24 — White-Label Loyalty Application  
-**Version:** 1.1 — Reconciled Review Draft  
-**Platform:** Flutter (Android / iOS)  
-**Backend:** Firebase Authentication, Cloud Firestore, Cloud Functions  
-**Module:** AUTH-001 / FRD-05 (existing filename retained)  
+**Project:** P24 — White-Label Loyalty Application
+**Version:** 1.2 — Reconciled Review Draft
+**Platform:** Flutter (Android / iOS)
+**Backend:** Firebase Authentication, Cloud Firestore, Cloud Functions
+**Module:** AUTH-001 / FRD-05 (existing filename retained)
 **Terminology:** Owner is the role called Admin in this legacy document; these are one role, not two grants.
 
 ---
 
 ### Reconciliation — 2026-12-01
 
-Confirmed behavior is reconciled with the consolidated KB v3.6. Recommendations remain proposals. The [decision register](P24_Pending_FRDs_Conflicts_and_Decisions.md) owns outstanding business choices and their source/status; no unanswered choice is approved by this edit. Physical collection names and event aliases below are illustrative pending the TDD.
+Confirmed behavior is reconciled with the consolidated KB v3.6. Recommendations remain proposals. R-16 (user, 2026-12-03) replaces Staff invitations with shop-scoped Customer UID QR onboarding. The [decision register](P24_Pending_FRDs_Conflicts_and_Decisions.md) owns outstanding business choices and their source/status; no unanswered choice is approved by this edit. Physical collection names and event aliases below are illustrative pending the TDD.
 
 ## 1. Purpose
 
@@ -21,7 +21,7 @@ Define how users register, authenticate, receive roles, access role-specific fun
 The solution must support three roles:
 
 1. Admin — white-label app owner.
-2. Staff — employee invited by the Admin.
+2. Staff — employee added by Owner scanning their Customer UID QR under a shop.
 3. Customer — default user who signs in.
 
 Authentication must be common to all roles. The system determines the user's role after successful sign-in.
@@ -31,7 +31,7 @@ Authentication must be common to all roles. The system determines the user's rol
 - The application is a white-label product distributed to different business owners.
 - Each white-label application has exactly one owner (Admin).
 - Admin access is provisioned manually through trusted Firestore administration.
-- Staff members are added through invitations sent by the Admin.
+- Staff members first sign in as Customers; Owner scans their Firebase UID QR using Add as Staff Scanner under a selected shop (R-16).
 - Customers register by signing in with Google or Apple.
 - Phone numbers are optional and can be added through the Customer Profile.
 - Staff members may previously have been Customers.
@@ -51,7 +51,7 @@ Authentication must be common to all roles. The system determines the user's rol
 - Existing-account sign-in.
 - Role identification and routing.
 - Admin provisioning.
-- Staff invitation and acceptance.
+- Shop-scoped Staff QR onboarding.
 - Customer-to-Staff promotion.
 - Staff-to-Customer restoration.
 - Role-specific access control.
@@ -128,7 +128,7 @@ If no profile exists:
 1. Create the user's profile using their Firebase Authentication UID.
 2. Assign the active role `customer`.
 3. Save the registration timestamp and tenant association.
-4. Navigate to the Customer interface, unless a securely validated onboarding flow activates an invited Staff role.
+4. Navigate to the Customer interface. Staff activation follows a later Owner scan under FRD-08.
 
 No mandatory phone number is required.
 
@@ -230,7 +230,7 @@ Manual configuration shall not rely on a role field that a customer can edit.
 After Admin role verification, the user shall have access to the Admin interface, including:
 
 - Shop management and check-in scanner.
-- Staff invitations and Staff List.
+- Add as Staff Scanner under each shop and Staff List.
 - Gift Library and Gift Bucket functions.
 - Followers List.
 - Message composer for followers.
@@ -252,109 +252,37 @@ Admin reassignment or ownership transfer is outside this FRD.
 
 ---
 
-## 7. Staff Invitation and Onboarding
+## 7. Staff QR Onboarding — Confirmed 2026-12-03
 
-FRD-08 owns this lifecycle. Channel, recipient-binding implementation, seven-day expiry and explicit acceptance are proposed P-18; the security contract below must not be read as approval of those exact product defaults.
+FRD-08 owns this lifecycle. R-16 supersedes invitations and P-18's proposed email/link defaults.
 
-### FR-STAFF-001 — Create Staff Invitation
+### FR-STAFF-001 — Customer First
 
-**Priority:** Must Have
+The person signs in with Google or Apple, becoming a Customer with an existing Firebase UID/profile before Staff creation.
 
-The Admin shall be able to initiate a Staff invitation through the Add Staff interface.
+### FR-STAFF-002 — Shop Scanner
 
-The system shall record:
+Every owned shop exposes an Owner-only **Add as Staff Scanner**. The Customer shows their Firebase UID QR from Profile.
 
-- Invited identity (recommended: email address).
-- Inviting Admin UID.
-- Tenant ID.
-- Invitation identifier.
-- Invitation status.
-- Creation and expiration timestamps.
+### FR-STAFF-003 — Owner Adds Customer
 
-The invitation must be associated with the correct white-label tenant.
+Owner scans that QR in the chosen shop. Backend validates current Owner authority, deployment, shop and existing active Customer, then atomically assigns Staff to the shop and records audits. Keep the same UID and all Customer history. No invitation or separate acceptance step.
 
-### FR-STAFF-002 — Send Invitation
+### FR-STAFF-004 — New User
 
-**Priority:** Must Have
+A person who has never used the app must sign in as Customer first. Scanning an unknown UID never creates a Staff identity.
 
-An invitation shall be delivered through the configured invitation channel.
+### FR-STAFF-005 — Validation
 
-**Recommended implementation:** An email containing a secure invitation link.
+Reject malformed QR, unknown/inactive/wrong-deployment accounts, unowned shops and Owner targets. Firebase authentication identifies the scanner; the QR only identifies the target Customer.
 
-The invitation shall not grant Staff privileges solely because an email address was entered by the Admin.
+### FR-STAFF-006 — Membership States
 
-### FR-STAFF-003 — Existing Customer Accepts Invitation
+Membership is active after successful Owner scan. Full/final unassignment marks membership removed and restores Customer. Retain historical membership periods; no pending/expired/revoked invitation state.
 
-**Priority:** Must Have
+### FR-STAFF-007 — Duplicate Scans
 
-If the invited person is already a Customer:
-
-1. They authenticate using their existing account.
-2. The system validates the invitation and authenticated identity.
-3. They accept the invitation.
-4. Their active role changes from `customer` to `staff`.
-5. The application opens the Staff dashboard.
-
-Existing customer data must remain stored without modification or deletion.
-
-While the Staff role is active, customer-facing screens and operations must be inaccessible.
-
-### FR-STAFF-004 — New User Accepts Invitation
-
-**Priority:** Must Have
-
-If the invited person has never used the application:
-
-1. They open the invitation.
-2. They authenticate using Google or Apple.
-3. The system creates their user profile if needed.
-4. The invitation is validated and accepted.
-5. Their active role becomes `staff`.
-6. The application opens the Staff dashboard.
-
-The account must retain a valid path back to the Customer role if Staff access is later removed.
-
-### FR-STAFF-005 — Invitation Validation
-
-**Priority:** Must Have
-
-An invitation may be accepted only when:
-
-- It exists.
-- It belongs to the current tenant.
-- It is pending and has not expired or been revoked.
-- The accepting authenticated user proves they are the intended recipient.
-- The user is eligible for the Staff role.
-- The invitation has not already been consumed.
-
-A Staff role shall be assigned only after these conditions pass through a trusted backend operation.
-
-### FR-STAFF-006 — Invitation States
-
-**Priority:** Must Have
-
-The Staff List shall distinguish invitation status from an active Staff role.
-
-Supported invitation states:
-
-- Pending
-- Accepted
-- Expired
-- Revoked
-
-Recommended behavior:
-
-Pending invitations shall not immediately remove Customer access. Staff privileges begin only after successful invitation acceptance.
-
-### FR-STAFF-007 — Duplicate and Invalid Invitations
-
-**Priority:** Must Have
-
-The system shall prevent duplicate active Staff records for the same authenticated user and tenant.
-
-Repeated invitations, expired links, revoked links, and already-accepted invitations must be handled without creating duplicate accounts or inconsistent roles.
-
-An Admin account shall not be demoted or overwritten by a Staff invitation.
+Request retries and repeated frames must not duplicate assignment, promotion or success audits. Existing Staff assignment changes use Owner Staff management. Never overwrite Owner authority.
 
 ---
 
@@ -481,14 +409,14 @@ Customers shall not be able to:
 | Current role | Trigger | New role | Data handling |
 |---|---|---|---|
 | No account | Normal sign-in | Customer | Create profile |
-| Customer | Accept Staff invite | Staff | Preserve customer records |
+| Customer | Owner scans Customer UID QR under shop | Staff | Preserve customer records |
 | Staff | Admin removes Staff | Customer | Restore customer access |
 | Staff | Sign out / sign in | Staff | Retain records and role |
 | Customer | Sign out / sign in | Customer | Retain records and role |
 | Customer | Trusted owner provisioning | Admin | Preserve account identity |
 | Admin | Sign out / sign in | Admin | Retain ownership |
 
-An invitation in Pending status does not itself constitute an active Staff role.
+Displaying a UID QR alone does not grant Staff; the trusted Owner scan operation must commit.
 
 Role changes must be atomic enough to prevent multiple conflicting active role assignments.
 
@@ -546,13 +474,13 @@ Users shall not directly modify their own Admin or Staff role.
 
 Customers shall not be allowed to elevate their permissions by writing role fields to Firestore.
 
-Staff invitation acceptance and removal shall use trusted, authorization-checked operations.
+Staff QR activation and removal shall use trusted, authorization-checked operations.
 
 ### FR-SEC-003 — Identity Verification
 
 **Priority:** Must Have
 
-Staff invitation acceptance shall securely bind the invited recipient to the authenticated user.
+Staff activation shall resolve the scanned Firebase UID to an existing Customer within the deployment and authenticate the current Owner.
 
 Email addresses, display names, or optional phone numbers alone must not authorize an account when identity ownership is not established.
 
@@ -586,13 +514,13 @@ Each successful role change shall create an audit record containing:
 - Previous and new roles.
 - Event type.
 - Server timestamp.
-- Associated invitation ID, when applicable.
+- Selected shop ID and request ID.
 
-### FR-AUDIT-002 — Invitation Events
+### FR-AUDIT-002 — Staff Onboarding Events
 
 **Priority:** Recommended
 
-The system shall audit business-critical invitation and role transitions; detailed event payloads remain design proposals under FRD-07/FRD-08.
+The system shall audit business-critical Staff onboarding and role transitions; detailed event payloads remain design proposals under FRD-07/FRD-08.
 
 ### FR-AUDIT-003 — Historical Integrity
 
@@ -612,9 +540,9 @@ Historical audit records must retain enough information to identify the actor an
 | Authentication provider unavailable | Show retryable error |
 | Network unavailable during first registration | Do not grant access until account state is securely established |
 | Profile temporarily unavailable | Show retry/loading or restricted state |
-| Invitation expired | Reject invitation; allow a new invitation |
-| Invitation already used | Do not create a second Staff assignment |
-| Invitation identity mismatch | Reject acceptance without role change |
+| Unknown UID scanned | Reject; person must first sign in as Customer |
+| QR/request scanned repeatedly | Return existing assignment; no duplicate promotion |
+| QR from another deployment | Reject without role change |
 | Existing Customer promoted | Preserve all customer records |
 | Staff removed during active session | Deny Staff operations and reroute |
 | Invalid tenant assignment | Deny protected tenant resources |
@@ -637,19 +565,19 @@ Historical audit records must retain enough information to identify the actor an
 
 **Isolation:** White-label tenant data must remain logically isolated.
 
-**Reliability:** Network failures or interrupted invitation acceptance must not leave users with inconsistent roles.
+**Reliability:** Network failures or interrupted Staff QR activation must not leave users with inconsistent roles.
 
 ---
 
 ## 16. Acceptance Criteria
 
-- **AC-01:** A first-time Google or Apple user without a Staff invitation becomes a Customer.
+- **AC-01:** A first-time Google or Apple user becomes a Customer before any Staff activation.
 - **AC-02:** An existing user signs in and reaches the dashboard appropriate to their current role.
 - **AC-03:** A user cannot select or self-assign Admin or Staff privileges.
 - **AC-04:** A securely provisioned Admin can access the management dashboard.
-- **AC-05:** The Admin can issue an invitation to a prospective Staff member.
-- **AC-06:** A valid invitation can activate Staff access for an existing Customer.
-- **AC-07:** A valid invitation can activate Staff access for a new user.
+- **AC-05:** Each shop exposes an Owner-only Add as Staff Scanner.
+- **AC-06:** Owner scan of an existing Customer UID QR activates Staff for the selected shop.
+- **AC-07:** A new user must sign in as Customer before Owner scans their QR.
 - **AC-08:** Existing Customer records survive promotion to Staff unchanged.
 - **AC-09:** While Staff is active, Customer functionality is not accessible.
 - **AC-10:** Removing Staff restores Customer access using the same UID.
@@ -657,7 +585,7 @@ Historical audit records must retain enough information to identify the actor an
 - **AC-12:** Staff cannot access Admin management operations.
 - **AC-13:** Customer cannot invoke Staff scanning operations.
 - **AC-14:** Role revocation invalidates privileges during an active session.
-- **AC-15:** Staff invitations cannot be reused to create duplicate active Staff assignments.
+- **AC-15:** Repeated scans/retries cannot create duplicate active Staff assignments.
 - **AC-16:** Untrusted users cannot update role fields directly.
 - **AC-17:** User and Staff access is isolated to the correct white-label tenant.
 - **AC-18:** Role changes appear in the audit log with actor and timestamp.
@@ -670,13 +598,13 @@ Historical audit records must retain enough information to identify the actor an
 
 These choices are proposed for Flutter/Firebase implementation and should not be treated as finalized product decisions.
 
-**R-01 — Role model:** One active role is confirmed. Proposed representation: `owner`, `staff`, `customer`, with legacy `admin` treated as Owner, alongside separate invitation/membership records; exact persisted mapping belongs in TDD.
+**R-01 — Role model:** One active role is confirmed. Proposed representation: `owner`, `staff`, `customer`, with legacy `admin` treated as Owner, alongside separate membership records; exact persisted mapping belongs in TDD.
 
 **R-02 — Tenant model:** Introduce an immutable tenant identifier in authorization context. Choose a shared Firebase backend with tenant isolation or a separate Firebase project per white-label deployment before finalizing the schema.
 
-**R-03 — Staff invitations:** Send secure single-use email invitations, with a configurable expiration (proposed default: seven days).
+**R-03 — Staff onboarding — CONFIRMED R-16:** Customer sign-in first, then Owner scans UID QR under the selected shop; replaces invitations.
 
-**R-04 — Invitation activation:** Keep an existing Customer in the Customer role until they explicitly accept a validated invitation.
+**R-04 — Staff activation — CONFIRMED R-16:** Customer remains Customer until the Owner scan transaction commits.
 
 **R-05 — Identity matching:** Support secure resolution of Google/Apple account differences, particularly Apple private-relay email addresses.
 
@@ -694,10 +622,10 @@ These choices are proposed for Flutter/Firebase implementation and should not be
 
 ## 18. Product Decisions Still Open
 
-1. **Invitation channel:** Email only, or should the Admin also be able to share an invitation link manually?
-2. **Invitation acceptance:** Proposed P-18 uses explicit acceptance; not yet approved.
+1. **Staff onboarding — CLOSED R-16:** Owner scans the signed-in Customer UID QR under a shop.
+2. **Activation — CLOSED R-16:** Owner scan activates Staff; P-18 invitation mechanics are superseded.
 3. **Staff scope — CLOSED:** Owner assigns specific shops; no all-shop Staff access.
-4. **Identity recovery:** What is the approved workflow when an Apple private-relay email differs from the invited email?
+4. **Identity recovery:** Provider recovery/linking remains P-19; Staff onboarding uses UID rather than email matching.
 5. **Tenant deployment:** Will each white-label app have its own Firebase project, or will multiple apps share one Firebase project with tenant isolation?
 6. **Admin ownership transfer:** What operational procedure replaces the sole Admin if needed?
 
@@ -705,7 +633,7 @@ These decisions do not change the confirmed rule that Staff promotion preserves 
 
 ---
 
-**Document Status:** Reconciled draft — remaining choices in the central decision register  
-**Domain ownership:** FRD-05 owns identity, session and authorization; FRD-08 owns operational invitations/memberships/assignments; FRD-09 owns trusted Owner provisioning/transfer; FRD-10 owns account status/deletion. Sections 7–8 describe the authentication contract with FRD-08, not an independent source of invitation policy.
+**Document Status:** Reconciled draft — remaining choices in the central decision register
+**Domain ownership:** FRD-05 owns identity, session and authorization; FRD-08 owns operational QR onboarding/memberships/assignments; FRD-09 owns trusted Owner provisioning/transfer; FRD-10 owns account status/deletion. Sections 7–8 describe the authentication contract with FRD-08, not an independent source of Staff onboarding policy.
 
-**Remaining proposals:** recipient-bound seven-day email/App Link invitations (P-18), verified provider linking (P-19), role-based delivery pause (P-16), online-only committing (P-20), Owner transfer (P-23), and account lifecycle (P-24). Sign-out deactivates this installation’s customer delivery associations through FRD-06; other devices retain their eligible state. Owner/Staff account utilities never expose preserved Customer features.
+**Remaining proposals:** verified provider linking (P-19), role-based delivery pause (P-16), online-only committing (P-20), Owner transfer (P-23), and account lifecycle (P-24). Sign-out deactivates this installation’s customer delivery associations through FRD-06; other devices retain their eligible state. Owner/Staff account utilities never expose preserved Customer features.

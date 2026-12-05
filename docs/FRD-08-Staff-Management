@@ -1,147 +1,95 @@
 # FRD-08: Staff Management
 
-**Project:** P24  
-**Version:** 1.0 — 2026-12-01  
-**Status:** Complete review draft — confirmed lifecycle plus proposed invitation defaults  
-**Platform:** Flutter + Firebase  
-**Dependencies:** FRD-01, FRD-02, FRD-03, FRD-05, FRD-06, FRD-07, FRD-09, FRD-10
+**Project:** P24
+**Version:** 1.1 — 2026-12-03
+**Status:** Confirmed QR onboarding and role lifecycle; remaining policies retain proposal status
+**Dependencies:** FRD-01 Shops, FRD-04 Customer QR, FRD-05 Authentication, FRD-07 Audit, FRD-09 Owner
 
-## 1. Purpose and Ownership
+## 1. Source and Ownership
 
-Owner invites Staff, assigns shops, revokes access and restores Customer access without losing historical data. Confirmed baseline: KB v3.6 §§3–5. Proposals are tracked in the [decision register](P24_Pending_FRDs_Conflicts_and_Decisions.md).
+User decision, 2026-12-03: the person must first sign in to the app as a Customer, show their Firebase UID QR, and be scanned by the Owner using an **Add as Staff Scanner under the selected shop**. The scan makes that Customer Staff of that shop. This supersedes invitation onboarding and proposed P-18 email/link/token/expiry/acceptance mechanics. No invitation delivery service is required.
 
-FRD-08 owns operational invitations, membership and shop assignments. FRD-05 owns sign-in, UID, role resolution and session enforcement. FRD-01 supplies shop ownership; FRD-03 owns gift permissions. Do not create a second invitation or role-policy implementation in another domain.
+FRD-08 owns Staff onboarding, membership, assignments and removal. FRD-05 owns authentication/current role; FRD-04 owns the Customer UID QR; FRD-01 owns shops. The central decision register records R-16/P-18.
 
 ## 2. Confirmed Invariants
 
-- Exactly one Owner per branded deployment; Staff cannot invite/manage Staff.
-- Owner selects one or more shops for Staff. Many Staff can operate a shop; Staff can have several shops.
-- Staff sees only assigned shops and operates both check-in and Bucket scanners within those shops.
-- Staff cannot manage shops/libraries/stock, followers/messages, or Audit Logs; cannot confirm milestone allocation or handover.
-- One active UI role. Staff promotion hides Customer UI and preserves all Customer data/UID.
-- Removing one of several assignments retains Staff; removing the final assignment restores Customer, even without prior Customer history.
-- Every protected request validates current role and shop assignment. Cached state/token claims never preserve revoked privileges.
-- CONFIRMED R-15/P-05: Owner enables independent allocation on each bucket at creation/edit; assigned Staff then allocates directly without per-allocation Owner approval. Staff cannot enable the permission.
+- Exactly one Owner per branded deployment. Only that Owner can add, assign or remove Staff.
+- The person signs in using Google or Apple and obtains a Customer profile before Staff creation.
+- QR payload is that Customer's Firebase UID; scanning does not create another identity.
+- Each shop exposes its own Owner-only Add as Staff Scanner. The selected shop supplies the assignment context.
+- The Owner scan activates Staff for that shop through a trusted backend operation; no email invitation or separate invite acceptance.
+- Staff can operate multiple shops through Owner-managed assignments; Staff sees only assigned shops and both operational scanners there.
+- Staff cannot manage shops, rewards stock, followers, messaging, audits, other Staff, final milestone allocation or handover.
+- One active UI role. Promotion hides Customer UI and retains all Customer history, profile and UID.
+- Partial unassignment keeps Staff; final assignment removal/full removal restores Customer with the same history and UID.
+- Current backend authority and assignment govern every protected operation. Cached role/UI never establish permission.
+- R-15: independent allocation requires Owner enablement per bucket; assigned Staff then allocates directly without later Owner approval.
 
 ## 3. Functional Requirements
 
 ### STF-FR-001 — Staff List
 
-Owner can retrieve current Staff and their authorized shops. Pending invitations are not active memberships. Show invitation and membership states distinctly. History is preserved under FRD-07 even after removal.
+Owner retrieves active Staff and their shop assignments. Retain historical membership periods and audit references after removal. Show no pending invitation state in this flow.
 
-Proposed display: name/recipient reference, invitation status, assigned shops, invited/accepted dates, removal date. Filter/pagination and navigation live within the Owner Staff surface (P-25).
+### STF-FR-002 — Shop Add as Staff Scanner
 
-### STF-FR-002 — Create Invitation
+Owner opens an owned shop and selects **Add as Staff Scanner**. Request camera permission and provide camera-denied/unavailable/error states. Read only QR codes; submit the raw Firebase UID with the selected shop ID and a request ID. Freeze detection while submitting or showing a result so repeated camera frames do not create duplicate assignments.
 
-Owner selects intended recipient and one or more owned shops. Trusted backend validates Owner, deployment and shop ownership; creates an invitation; audits creation. Creating or delivering an invite alone never grants Staff permission or disables Customer access.
+### STF-FR-003 — Activate Existing Customer
 
-Proposed exact channel, expiry and recipient binding are specified in §4 (P-18). Invite tokens must not appear in logs or Customer-readable records.
+Backend derives actor UID from Firebase authentication and verifies current Owner authority, deployment, selected shop, and an existing active Customer profile/UID. Reject unknown accounts, malformed QR, another deployment, inactive accounts and Owner targets. Owner cannot be demoted by this operation.
 
-### STF-FR-003 — Accept Invitation
+Commit membership, shop assignment, effective Staff role and success audits atomically. Return the resulting assignment after success. The Customer device refreshes current role and hides Customer screens. No Customer data is copied, deleted or reset.
 
-Existing Customer signs in with existing UID; a first-time invitee obtains a normal authenticated UID through FRD-05. Trusted backend checks invite state, expiry, recipient proof, deployment and current shop ownership. Only a valid acceptance activates membership/assignments/Staff role.
-
-Preserve profile, visits, achievements, allocations, redemptions and follows. No copying history to a new UID; no role granted by matching an unverified email. Owner cannot be overwritten/demoted by an invitation.
-
-Acceptance, invitation consumption, membership/role changes and required audit must commit consistently. Network retry returns existing acceptance result rather than adding duplicate membership/assignments.
+A retry of the same request returns the existing result without another mutation/audit. Scanning an already assigned Staff UID returns the existing assignment. Additional shops for existing Staff are managed through STF-FR-004; Staff does not gain a Customer QR surface.
 
 ### STF-FR-004 — Assign and Reassign Shops
 
-Owner can add/remove assignments using existing shop IDs. Validate current Owner authority and current Staff membership, not client-supplied roles. Assignment changes affect both scanners. A shared Gift Library never expands assignment scope.
-
-Use a unique active Staff/shop relationship. Assignment removals retain historical references and do not modify old scanner attribution.
+Owner adds/removes specific existing shops for active Staff. Unique Staff/shop relationships apply to both operational scanners. A shared library does not expand scope. Preserve actor attribution in old transactions.
 
 ### STF-FR-005 — Remove One Assignment
 
-Revoke that shop immediately. If others remain, keep Staff active and expose only those shops. An already-open scanner cannot commit a new operation for the revoked shop.
+Revoke that shop immediately at the authorization boundary. Keep Staff if other assignments remain; an already-open scanner cannot commit using a revoked assignment.
 
 ### STF-FR-006 — Remove Staff / Final Assignment
 
-Revoke all Staff capabilities and restore active Customer role when final assignment is removed. Do not delete Firebase Auth account, UID, profile or Customer history. Retain actor role at the time of historical scans.
+Revoke all Staff capabilities and restore Customer. Keep Auth account, UID, profile, visits, rewards, follows and audits. A person with no prior visits receives the normal empty Customer interface.
 
-On active devices, refresh role/navigation. Revoked backend permissions take effect before client navigation catches up. A subsequent valid Customer login shows preserved or empty history as appropriate.
+### STF-FR-007 — Error and Retry
 
-### STF-FR-007 — Error Handling
+Unavailable authority fails closed. Rejected scans grant no permission. A failure cannot partially promote a Customer. Retry an uncertain submission using the same request ID. Success requires its durable audit. No offline business action queue.
 
-Invalid/expired/revoked/wrong-deployment/wrong-recipient invites grant no access. A failure must not partially consume an invitation or leave role without the intended assignments. Unavailable authorization fails closed. An unsuccessful backend response is reconciled by request ID before retrying.
+## 4. Membership Contract
 
-## 4. Proposed Invitation and Membership Policy (P-18) — Not Approved
+- Effective access: deployment, UID, role, active status, shop IDs, authorization revision; server-managed only.
+- Membership: UID, deployment, active/removed status, shop IDs, period reference, adding/removing Owner and server timestamps.
+- Audit: actor UID/role, affected UID, selected shop or assignment changes, previous/new role, outcome, server timestamp and request ID.
+- New audited membership periods retain references to prior periods. No invite tokens, email matching, delivery or expiry state.
+- Customer profile/history is separate from effective role and never rewritten by Staff lifecycle operations.
 
-| Choice | Recommended default for review |
+## 5. Remaining Policy Boundaries
+
+P-13 recipient eligibility, P-16 marketing pause and P-24 account/privacy lifecycle remain proposals. QR identifies a UID and does not prove physical presence or authorize the scanner. New Staff creation rejects non-Customer accounts; other scanners' recipient eligibility remains owned by P-13. Per-shop Staff scanner placement is confirmed; unrelated P-25 placement proposals remain open.
+
+## 6. Acceptance Criteria
+
+| ID | Scenario and expected behavior |
 |---|---|
-| Delivery | Email containing recipient-bound, single-use Android App Link / iOS universal link |
-| Expiry | Seven days from creation, evaluated with server time |
-| Activation | Explicit invite acceptance after authenticated recipient proof |
-| Recipient binding | Verified provider identity/email matching intended recipient; do not trust display name or optional phone |
-| Private-relay mismatch | Owner reissues to a provable identity after review; do not bypass matching or merge by email |
-| First-time sign-in | Google/Apple under FRD-05; no password or anonymous Staff shortcut |
-| Resend | Revoke prior pending token and issue a fresh invite; audit both transitions |
-| Cancel | Owner revokes pending invitation; accepted membership requires removal workflow |
-| Duplicate pending invite | Return existing state or explicitly replace it; do not leave multiple valid tokens for same recipient/deployment |
-| Existing active Staff | Change assignments through Staff Management rather than re-promote/duplicate membership |
-| Shop archived before acceptance | Reject affected invite and require Owner to reissue a valid shop set; do not silently change the accepted scope |
-| Zero shops | Never activate a new Staff membership with zero assigned shops |
+| STF-AC-001 | Only current Owner can add, assign, revoke or remove Staff |
+| STF-AC-002 | A person must sign in as Customer before being added |
+| STF-AC-003 | Owner scans Customer UID QR under shop; same UID/history, Staff-only UI |
+| STF-AC-004 | Unknown UID cannot create a Staff account |
+| STF-AC-005 | Staff sees only assigned shops and both operational scanners |
+| STF-AC-006 | Removing one assignment retains Staff with the remaining shops |
+| STF-AC-007 | Final removal restores same Customer/history, including empty history |
+| STF-AC-008 | Revoked or stale authority cannot authorize protected operations |
+| STF-AC-009 | Wrong deployment, malformed QR, inactive account or Owner target grants nothing |
+| STF-AC-010 | Repeated frames/retried request cannot duplicate Staff, assignment or success audit |
+| STF-AC-011 | Required audit failure rolls back promotion |
+| STF-AC-012 | Staff cannot grant roles, manage inventory or perform Owner-only fulfillment |
+| STF-AC-013 | Every owned shop exposes Owner-only Add as Staff Scanner |
+| STF-AC-014 | Camera denied/unavailable and network failure have recoverable UI states |
 
-Invitation states: `PENDING → ACCEPTED | EXPIRED | REVOKED`. Expiry is enforced at acceptance even if a cleanup job has not marked EXPIRED. Resend creates a new invitation; never reactivate an old token.
+## 7. Exclusions
 
-Membership states: `ACTIVE → REMOVED`, with historical periods retained. Re-invitation creates a new audited active period attached to the same UID; it does not erase earlier removals.
-
-Shop operational status and membership assignment are separate. Proposed shop deactivation blocks operations without automatically deleting employment assignments; Owner explicitly removes access where required (P-02/P-18).
-
-## 5. Role, Reward and Messaging Interactions
-
-| Interaction | Rule | Status |
-|---|---|---|
-| Staff reaches milestone for a Customer | Persist pending entitlement; Staff can prepare selection; Owner finalizes | Confirmed |
-| Staff independent Bucket allocation | Assigned shop and Owner-enabled bucket; direct allocation, no later Owner approval | CONFIRMED P-05/R-15 |
-| Staff attempts handover | Deny | Confirmed |
-| Customer becomes Staff | Hide Customer UI; preserve visits/gifts/follows | Confirmed |
-| Old Customer push subscriptions | Pause eligible delivery, preserve relationship, reconcile all installations | Proposed P-16 |
-| Staff restored to Customer | Restore only eligible active follows; never revive explicit opt-out | Proposed P-16/P-17 |
-| Active Staff used as Customer recipient | Reject new credit/allocations/self-benefit | Proposed P-13 |
-| Account suspended/deleting | Deny protected business actions; restoration requires valid lifecycle status | Proposed P-24 |
-
-Staff scanner access includes minimal bucket/item availability needed to scan/select; never general inventory editing or a Customer mode switch. Every independent allocation commit checks current bucket enablement and shop assignment. Disabling a bucket blocks new independent allocations without retroactively cancelling gifts.
-
-## 6. Logical Records and Backend Contract
-
-| Record | Required meaning |
-|---|---|
-| Invitation | Deployment, intended recipient proof, token hash, shop set, creator, state, expiry/acceptance/revocation times |
-| Membership | Deployment, UID, active/inactive period, acceptance/removal actor and reason |
-| Assignment | Deployment, UID, shop, active state, assigned/revoked actor/timestamps |
-| Effective role | Server-controlled single role tied to current membership/assignments |
-
-Physical collections are TDD choices. Store token hashes rather than reusable token plaintext in business records. Request handlers derive Owner/acceptor UID from authentication. Every transition rechecks the authoritative current state and has idempotent request/result records.
-
-Revocation wins at the commit authorization boundary: an operation authorized and committed before revocation remains historical; requests committing afterward cannot rely on stale assignments. Audit the role and permissions actually used at event time.
-
-## 7. Audit and Operational Requirements
-
-Record invitation creation/acceptance/revocation/expiry where processed, shop assignment/unassignment, Staff removal/reactivation and role change. Include actor, affected UID when known, shop set/change, invitation reference, old/new role, outcome, server timestamp and request/correlation ID.
-
-Do not log invite tokens, authentication tokens, raw FCM identifiers or unnecessary recipient PII. Business-critical transition and durable audit must be consistent under FRD-07. Push cleanup is retryable derived state, never part of a Firestore/FCM pseudo-transaction.
-
-## 8. Acceptance Criteria
-
-| ID | Scenario and expected behavior | Status |
-|---|---|---|
-| STF-AC-001 | Only Owner can invite, assign, revoke or remove Staff | Confirmed |
-| STF-AC-002 | Pending invitation grants no Staff actions or Customer data loss | Confirmed contract |
-| STF-AC-003 | Customer accepts valid invite; same UID/history, Staff-only UI | Confirmed |
-| STF-AC-004 | First-time Staff later removed; Customer view works with empty history | Confirmed |
-| STF-AC-005 | Two assignments; remove one; keep Staff with remaining shop | Confirmed |
-| STF-AC-006 | Final assignment removed; restore Customer and reject stale scanner requests | Confirmed |
-| STF-AC-007 | Both scanners reject unassigned shop even with shared library | Confirmed |
-| STF-AC-008 | Retry acceptance/removal never duplicates membership, assignment or business effect | Integrity baseline |
-| STF-AC-009 | Wrong-recipient/expired/revoked invite grants nothing | Proposed P-18 |
-| STF-AC-010 | Resend invalidates old token; simultaneous accept/cancel has one consistent result | Proposed P-18 |
-| STF-AC-011 | Promotion/removal keeps follower state and reconciles eligible device delivery | Proposed P-16 |
-| STF-AC-012 | Staff cannot approve milestone or handover, access audits, or change stock definitions | Confirmed |
-| STF-AC-013 | Owner invitation attempt cannot overwrite Owner role | Required authorization |
-| STF-AC-014 | Enabled bucket + assigned shop permits Staff direct allocation with no later Owner approval | Confirmed R-15 |
-| STF-AC-015 | Disabled bucket/unassigned shop denies allocation; Staff cannot enable flag | Confirmed R-15 |
-
-## 9. Review Gates and Exclusions
-
-P-05 is confirmed; review P-13, P-16, P-18 and P-24 before policy-dependent implementation. No additional business powers are inferred from role names. Excludes payroll, employee performance, scheduling, compensation, Staff analytics and a second authentication system. Screen placement remains P-25.
+Invitation links/email, Staff self-registration, payroll, scheduling, performance analytics, provider recovery, account deletion and Owner transfer are outside this flow. Shop creation follows Phase 3; this phase consumes existing trusted shop records.

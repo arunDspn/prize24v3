@@ -22,8 +22,10 @@ dependencies:
   locale_core:
     path: ../../../shared/locale_core
   material_ui: ^1.11.1
+  mobile_scanner: ^7.2.0
   p24_ui_kit:
     path: ../../../packages/p24_ui_kit
+  qr_flutter: ^4.1.0
   router_registry:
     path: ../../../shared/router_registry
 
@@ -45,3 +47,6 @@ dev_dependencies:
 archipelago:
   di_modules:
     - class: HomeImplGlobalModule
+
+flutter:
+  uses-material-design: true

@@ -1,16 +1,11 @@
 import 'dart:async';
 
-import 'package:auth_api/auth_api.dart' show AuthSDK;
+import 'package:auth_api/auth_api.dart';
 import 'package:auth_impl/src/di/auth_container.dart';
 import 'package:auth_impl/src/di/auth_global_module.dart'
     show AuthImplGlobalModule;
-import 'package:auth_impl/src/domain/usecases/login_usecase.dart';
-import 'package:auth_impl/src/domain/usecases/register_usecase.dart';
 import 'package:auth_impl/src/l10n/auth_translations.g.dart';
-
-import 'package:auth_impl/src/presentation/login/bloc/login_bloc.dart';
-import 'package:auth_impl/src/presentation/register/bloc/register_bloc.dart';
-
+import 'package:auth_impl/src/presentation/identity/bloc/sign_in_cubit.dart';
 import 'package:dependencies/auto_route.dart';
 import 'package:dependencies/state.dart';
 import 'package:feature_sdk/feature_sdk.dart';
@@ -113,14 +108,8 @@ class _AuthShellPageState() extends State<AuthShellPage> {
                   return MultiBlocProvider(
                     providers: [
                       BlocProvider(
-                        create: (_) => LoginBloc(
-                          _lease.get<LoginUseCase>(),
-                          _lease.get<AuthSDK>(),
-                        ),
-                      ),
-                      BlocProvider(
-                        create: (_) => RegisterBloc(
-                          _lease.get<RegisterUseCase>(),
+                        create: (_) => SignInCubit(
+                          _lease.get<IdentityService>(),
                           _lease.get<AuthSDK>(),
                         ),
                       ),

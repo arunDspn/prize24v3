@@ -31,6 +31,10 @@ class _FakeAuthSDK() implements AuthSDK {
   @override
   bool get isAuthenticated => authenticated;
 
+  @override
+  AuthStatus get currentStatus =>
+      authenticated ? AuthStatus.authenticated : AuthStatus.unauthenticated;
+
   void signIn() {
     authenticated = true;
     controller.add(AuthStatus.authenticated);
@@ -138,6 +142,18 @@ void main() {
     await _settle(tester);
 
     expect(find.text('LOGIN PAGE'), findsOneWidget);
+    await initializer.dispose();
+  });
+
+  testWidgets('sign-out removes protected page from navigation', (
+    tester,
+  ) async {
+    final initializer = await pumpAt(tester, '/home');
+    auth.authenticated = false;
+    auth.controller.add(AuthStatus.unauthenticated);
+    await _settle(tester);
+    expect(find.text('LOGIN PAGE'), findsOneWidget);
+    expect(find.text('HOME PAGE'), findsNothing);
     await initializer.dispose();
   });
 

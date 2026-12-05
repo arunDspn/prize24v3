@@ -11,6 +11,7 @@ import 'package:flutter_test/flutter_test.dart';
 /// A root holding only the types `auth_imports.dart` forwards.
 GetIt _rootWithImports({AuthSDK? auth, LoginRepository? repository}) =>
     GetIt.asNewInstance()
+      ..registerSingleton<IdentityService>(_FakeIdentityService())
       ..registerSingleton<AuthSDK>(auth ?? _FakeAuthSDK())
       ..registerSingleton<LoginRepository>(
         repository ?? _FakeLoginRepository(),
@@ -92,6 +93,11 @@ class _FakeAuthSDK() implements AuthSDK {
 }
 
 class _FakeLoginRepository() implements LoginRepository {
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _FakeIdentityService implements IdentityService {
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }

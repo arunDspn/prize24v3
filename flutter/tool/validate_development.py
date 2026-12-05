@@ -16,17 +16,23 @@ def validate(workspace: Path) -> None:
     with (app / "ios/config/development/GoogleService-Info.plist").open("rb") as f:
         ios = plistlib.load(f)
     options = (app / "lib/firebase_options_development.dart").read_text()
+    backend = json.loads((workspace.parent / "firebase/firebase.json").read_text())
     aliases = json.loads((workspace.parent / "firebase/.firebaserc").read_text())
-    region = (workspace.parent / "firebase/functions/.env.p24-v3").read_text()
+    region = (workspace.parent / f"firebase/functions/.env.{dev['firebaseProjectId']}").read_text()
 
     def require(condition: bool, message: str) -> None:
         if not condition:
             raise ValueError(message)
 
     project = dev["firebaseProjectId"]
+    require(backend["firestore"].get("location") == dev["functionsRegion"], "Firestore region must be explicit and match Functions")
     require(aliases["projects"]["development"] == project, "Backend project mismatch")
     require(android["project_info"]["project_id"] == project, "Android project mismatch")
     require(ios["PROJECT_ID"] == project, "iOS project mismatch")
+    number = dev["firebaseProjectNumber"]
+    require(android["project_info"]["project_number"] == number, "Android project number mismatch")
+    require(ios["GCM_SENDER_ID"] == number, "iOS project number mismatch")
+    require(set(re.findall(r"messagingSenderId:\s*'([^']+)'", options)) == {number}, "Dart project number mismatch")
     require(ios["BUNDLE_ID"] == dev["iosBundleId"], "iOS bundle ID mismatch")
     matching_android = [
         item for item in android["client"]

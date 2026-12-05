@@ -43,6 +43,7 @@ void main() {
     () async {
       // A root with only the types home_imports.dart forwards.
       final root = GetIt.asNewInstance()
+        ..registerSingleton<IdentityService>(_FakeIdentityService())
         ..registerSingleton<AuthSDK>(_FakeAuthSDK());
       late GetIt child;
       final container = FeatureContainer(
@@ -79,7 +80,9 @@ void main() {
 
   test("the container forwards the root's AuthSDK", () async {
     final auth = _FakeAuthSDK();
-    final root = GetIt.asNewInstance()..registerSingleton<AuthSDK>(auth);
+    final root = GetIt.asNewInstance()
+      ..registerSingleton<IdentityService>(_FakeIdentityService())
+      ..registerSingleton<AuthSDK>(auth);
     final lease = FeatureContainer(
       'home',
       root: root,
@@ -94,6 +97,11 @@ void main() {
 }
 
 class _FakeAuthSDK() implements AuthSDK {
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _FakeIdentityService implements IdentityService {
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }

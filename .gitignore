@@ -6,7 +6,7 @@ firebase/functions/lib/
 **/.env
 **/.env.*
 !**/.env.example
-!firebase/functions/.env.p24-v3
+!firebase/functions/.env.prize24v3
 !flutter/shared/app_config/.env.development
 !flutter/shared/app_config/.env.staging
 !flutter/shared/app_config/.env.production

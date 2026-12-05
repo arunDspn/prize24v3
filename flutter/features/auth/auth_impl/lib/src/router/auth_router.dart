@@ -1,7 +1,6 @@
 import 'package:auth_impl/src/presentation/auth_shell_page.dart';
 import 'package:auth_impl/src/presentation/login/login_page.dart';
 
-import 'package:auth_impl/src/presentation/register/register_page.dart';
 import 'package:dependencies/auto_route.dart';
 
 part 'auth_router.gr.dart';
@@ -16,7 +15,6 @@ class AuthRouter() extends RootStackRouter {
       path: '/auth',
       children: [
         AutoRoute(page: LoginRoute.page, path: 'login', initial: true),
-        AutoRoute(page: RegisterRoute.page, path: 'register'),
       ],
     ),
   ];

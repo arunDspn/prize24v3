@@ -8,7 +8,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:p24_ui_kit/p24_ui_kit.dart';
 
 /// Register page for new user signup.
-@RoutePage()
 class const RegisterPage({super.key}) extends StatefulWidget {
   @override
   State<RegisterPage> createState() => _RegisterPageState();

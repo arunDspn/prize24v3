@@ -128,7 +128,7 @@ The broad cross-domain audit scope is confirmed. Exact event coverage and granul
 
 ### 6.2 Proposed Detailed Cross-Domain Coverage
 
-- Staff invitations and acceptance.
+- Staff activation by shop-scoped Customer UID QR.
 - Staff removal.
 - Staff shop assignment changes.
 - User role changes.
@@ -219,8 +219,8 @@ Whether Staff should have a separate transaction history feature outside the Aud
 
 | Event Code | Description | Status |
 |---|---|---|
-| STAFF_INVITED | Owner creates Staff invitation | Recommended |
-| STAFF_INVITATION_ACCEPTED | User accepts Staff invitation | Recommended |
+| STAFF_ADDED_BY_QR | Owner scans existing Customer UID QR under shop | Confirmed R-16 lifecycle |
+| STAFF_QR_ACTIVATION_REJECTED | Rejected Staff activation attempt | Technical event alias: IDENTITY_ACTION_REJECTED |
 | STAFF_REMOVED | Owner removes Staff member | Recommended |
 | STAFF_SHOP_ASSIGNED | Staff is assigned to a shop | Recommended |
 | STAFF_SHOP_UNASSIGNED | Staff assignment is removed | Recommended |
@@ -1602,3 +1602,7 @@ The Audit Logs module shall be considered complete when:
 Proposed acceptance checks: filtered CSV matches authorized scope and escapes untrusted formulas; audit-write failure leaves no successful unaudited critical mutation; privacy job cannot run without an approved policy version; replay of a correction or export request does not duplicate its business effect. Policy-dependent checks remain proposed.
 
 **End of FRD-07 — Version 1.2**
+
+### 2026-12-03 — Staff QR lifecycle
+
+R-16 replaces invitation creation/acceptance with STAFF_ADDED_BY_QR, STAFF_SHOP_ASSIGNED and USER_ROLE_CHANGED, committed with activation. Record current Owner actor/role, Customer UID, selected shop, request ID, server timestamp and outcome. Repeated camera frames/retried requests never duplicate successful activation events. Invitation-specific legacy examples are superseded.

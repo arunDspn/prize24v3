@@ -631,7 +631,7 @@ Proposed QA includes two simultaneous allocations for the last unit (one succeed
 
 - Shop creation and Staff assignment.
 - Check-in recording and visit-count calculation.
-- Authentication and Staff invitation.
+- Authentication and Staff QR onboarding (FRD-08/R-16).
 - Follower management and broadcast messages.
 - An unapproved gift cancellation or reversal workflow.
 

@@ -326,3 +326,7 @@ Proposed QA: inactive shops reject new check-ins/bucket allocations/broadcasts; 
 - Gift issuance and redemption transactions.
 - Message Composer and Follower Management.
 
+
+## Staff onboarding update — CONFIRMED R-16, 2026-12-03
+
+Every owned shop exposes an Owner-only **Add as Staff Scanner**. Person first signs in as Customer and shows Firebase UID QR. Owner scan activates Staff for this selected shop through FRD-08; no invitation delivery or acceptance. Existing assignment/removal and history-preservation rules remain.

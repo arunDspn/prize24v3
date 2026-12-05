@@ -40,6 +40,8 @@ Display only data belonging to the authenticated Customer and branded deployment
 
 ### CUS-FR-003 — My QR
 
+Confirmed R-16 (2026-12-03): this same UID QR is shown to the Owner for Add as Staff Scanner under a selected shop. Person signs in as Customer first; a successful Owner scan activates Staff and hides Customer UI without changing UID/history.
+
 The Customer QR payload is the Firebase UID. Do not replace it with an email, phone number, gift identifier or signed expiring payload in this release without a new decision.
 
 QR is an identifier; possession of it does not authenticate a scanner or prove presence. Both scanner workflows validate actor permissions and shop context server-side. Reinstall, re-login and role restoration must not generate a different loyalty identity.
@@ -58,7 +60,7 @@ First eligible visit creates a shop follow under FRD-06. Customer can unfollow w
 
 ### CUS-FR-007 — Role Changes
 
-Hide Customer screens while Staff is active; reject deep links to those screens. Restore own Customer records after final Staff assignment removal, including a normal empty Customer view for an invitee with no prior history. Existing history must not be cleared by an empty UI/loading result.
+Hide Customer screens while Staff is active; reject deep links to those screens. Restore own Customer records after final Staff assignment removal, including a normal empty Customer view for an person with no prior visits. Existing history must not be cleared by an empty UI/loading result.
 
 ## 4. Proposed Completion Defaults — Not Approved
 
@@ -100,7 +102,7 @@ Offer notification preference/permission controls under FRD-06. Notification den
 1. Sign in → resolve current role/status → Customer Profile → own UID QR → authorized Owner/Staff scans through FRD-02 or FRD-03.
 2. Open own shop progress → view cumulative count and milestones → proposed Pending/Available Gifts surfaces → Owner later confirms allocation/handover → view updated status.
 3. Open Following → select followed shop → Unfollow → FRD-06 preserves history and requests device-topic cleanup.
-4. Accept Staff invitation → Customer surfaces hidden, data retained → final assignment removed → Customer surfaces restored with same UID.
+4. Owner scans Customer UID QR under the selected shop → Customer surfaces hidden, data retained → final assignment removed → Customer surfaces restored with same UID.
 
 ## 6. Data and Authorization Contract
 

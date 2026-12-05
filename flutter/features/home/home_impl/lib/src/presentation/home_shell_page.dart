@@ -2,9 +2,12 @@ import 'dart:async';
 
 import 'package:auth_api/auth_api.dart';
 import 'package:dependencies/auto_route.dart';
+import 'package:dependencies/state.dart';
 import 'package:feature_sdk/feature_sdk.dart';
 import 'package:home_impl/src/di/home_container.dart';
 import 'package:home_impl/src/l10n/home_translations.g.dart';
+import 'package:home_impl/src/presentation/identity/bloc/identity_cubit.dart';
+import 'package:home_impl/src/router/home_router.dart';
 import 'package:locale_core/locale_core.dart' as app_l10n;
 import 'package:material_ui/material_ui.dart';
 
@@ -31,7 +34,20 @@ class const HomeShellPage({super.key}) extends StatefulWidget {
   State<HomeShellPage> createState() => _HomeShellPageState();
 }
 
-class _HomeShellPageState() extends State<HomeShellPage> {
+class _HomeShellPageState()
+    extends State<HomeShellPage>
+    with WidgetsBindingObserver {
+  IdentityService? _identity;
+  StreamSubscription<IdentitySession?>? _roleChanges;
+  IdentityRole? _lastRole;
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      unawaited(_identity?.refresh().catchError((Object _) {}));
+    }
+  }
+
   /// Whether the container and the initial locale are ready.
   final _isReady = ValueNotifier<bool>(false);
 
@@ -43,6 +59,7 @@ class _HomeShellPageState() extends State<HomeShellPage> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _lease = homeContainer.acquire();
     // Build the content only once the container is ready.
     unawaited(
@@ -52,6 +69,8 @@ class _HomeShellPageState() extends State<HomeShellPage> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    unawaited(_roleChanges?.cancel());
     _isReady.dispose();
     // The container is torn down after the last lease is released.
     unawaited(_lease.release().catchError(_reportContainerError));
@@ -63,6 +82,27 @@ class _HomeShellPageState() extends State<HomeShellPage> {
   /// Maps the global app locale to [HomeLocale] and sets
   /// the home-scoped translations accordingly.
   Future<void> _syncLocale() async {
+    if (!mounted) return;
+    if (_identity == null) {
+      final identity = _lease.get<IdentityService>();
+      _identity = identity;
+      _lastRole = identity.current?.role;
+      _roleChanges = identity.changes.listen((session) {
+        if (session == null) return;
+        final previous = _lastRole;
+        _lastRole = session.role;
+        if (mounted && previous != null && previous != session.role) {
+          // Replace the entire feature route so old role pages leave the stack.
+          unawaited(
+            context.router.root
+                .replaceAll([
+                  HomeShellRoute(children: [const HomeRoute()]),
+                ])
+                .catchError((_) => null),
+          );
+        }
+      });
+    }
     final appLocale = app_l10n.LocaleSettings.currentLocale;
 
     // Map global locale to home feature locale by language tag
@@ -95,7 +135,11 @@ class _HomeShellPageState() extends State<HomeShellPage> {
                   _syncLocale();
                   return HomeScope(
                     authSDK: _lease.get<AuthSDK>(),
-                    child: const AutoRouter(),
+                    child: BlocProvider(
+                      create: (_) =>
+                          IdentityCubit(_lease.get<IdentityService>()),
+                      child: const AutoRouter(),
+                    ),
                   );
                 },
               ),

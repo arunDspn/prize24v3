@@ -50,19 +50,18 @@ class DefaultFirebaseOptions {
   }
 
   static const FirebaseOptions android = FirebaseOptions(
-    apiKey: 'AIzaSyBQv2tp0bs_zPreGLjRKovUtSjvUwTCSkk',
-    appId: '1:965160724212:android:a3712812739eec5ea9e0a1',
-    messagingSenderId: '965160724212',
-    projectId: 'p24-v3',
-    storageBucket: 'p24-v3.firebasestorage.app',
+    apiKey: 'AIzaSyBn3mcq17EiLbSWczYVIxzYkjDC0OxwNqs',
+    appId: '1:1053587140868:android:c11f95287442da0a5b6051',
+    messagingSenderId: '1053587140868',
+    projectId: 'prize24v3',
+    storageBucket: 'prize24v3.firebasestorage.app',
   );
-
   static const FirebaseOptions ios = FirebaseOptions(
-    apiKey: 'AIzaSyBO5HRJHpv_5tuqf6ndmKnFh-sTbwkcjzM',
-    appId: '1:965160724212:ios:20188fa597982379a9e0a1',
-    messagingSenderId: '965160724212',
-    projectId: 'p24-v3',
-    storageBucket: 'p24-v3.firebasestorage.app',
+    apiKey: 'AIzaSyBFd_hNdqzmfUonDkY4oYn0grjPc6KgDUU',
+    appId: '1:1053587140868:ios:abcb8c603fa1d9f65b6051',
+    messagingSenderId: '1053587140868',
+    projectId: 'prize24v3',
+    storageBucket: 'prize24v3.firebasestorage.app',
     iosBundleId: 'com.prize24.p24.dev',
   );
 }

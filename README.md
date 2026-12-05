@@ -30,7 +30,9 @@ make backend-check
 The `readiness` callable requires a Firebase-authenticated caller and returns
 `{"status":"ok","apiVersion":1}`. It does not grant roles or inspect business data.
 The deployment region is required through `P24_FUNCTIONS_REGION`; no production location is assumed.
-All Firestore and Storage client access is denied until individual feature rules ship.
+Firestore allows only a signed-in user to get their own protected access record.
+All direct client writes and other business/Storage reads remain denied; identity
+business operations go through authorization-checked callables.
 There are no cloud deployments in the setup commands or CI.
 
 ## Flutter setup and run
@@ -52,9 +54,18 @@ Use Archipelago feature generation and its flavor tooling for subsequent work.
 Find simulator IDs with `xcrun simctl list devices available`. `ios-run` requires
 an explicit iOS device ID; there is no local Android build/run target.
 
-Home requires the generated Auth starter. Its sample authentication is not P24's
-Google/Apple authentication or authorization; those are Phase 2 work. No paywall,
-introduction flow, analytics vendor, or monitoring vendor is configured.
+Authentication uses Google/Apple with server-resolved Customer, Staff and Owner
+roles. Customer Profile displays the Firebase UID QR and optional unverified
+contact phone. Under each owned shop, **Add as Staff Scanner** promotes an existing
+Customer to Staff for that shop; Customer history stays attached to the same UID.
+Owner manages assignments/removal; final removal restores Customer. R-16 replaces
+all invitation proposals. No paywall, introduction or telemetry vendor is configured.
+
+Phase 2 hosted acceptance is pending Firebase Authentication/provider setup and
+a verified real Owner account. Development `prize24v3` now has its Firestore
+database, rules and all four identity Functions deployed in `asia-south1`.
+Unauthenticated callable rejection is verified. See [backend setup](firebase/README.md)
+and [native sign-in setup](flutter/apps/p24/firebase/README.md).
 
 ```sh
 make config-check
@@ -67,7 +78,7 @@ pixel/golden verification is a separate generated command.
 
 ## Firebase connection and client builds
 
-Development uses `p24-v3`, with Android/iOS app ID `com.prize24.p24.dev` and
+Development uses `prize24v3`, with Android/iOS app ID `com.prize24.p24.dev` and
 Functions region `asia-south1`. Its default Native Firestore database is in
 `asia-south1`. Public app configuration is committed; service-account keys are not.
 The backend CLI alias is `development` in `firebase/.firebaserc`.
@@ -96,3 +107,9 @@ Phase 1 verification: 745 Flutter tests in 22 package suites pass, backend check
 and configuration tests pass, and the iOS development app builds and launches on
 an iPhone simulator. Android configuration is present; native Android verification
 must run elsewhere. Development Functions/rules deployment follows in Phase 2.
+
+Phase 2 adds transactional identity/Staff operations, live role invalidation,
+Customer UID QR and immutable transition audits. Shop creation follows in Phase 3;
+Staff scanning consumes existing trusted shop records. Phase 2 is not marked
+complete until the hosted Google/Apple, Owner, camera and authorization acceptance
+checks in [development progress](docs/development-progress.md) pass.

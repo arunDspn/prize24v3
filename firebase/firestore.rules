@@ -1,7 +1,13 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Open individual paths only when their feature and authorization ship.
+    // A user's own protected authorization document drives live role refresh.
+    // It contains no invite secrets or preserved Customer profile/history.
+    match /access/{uid} {
+      allow get: if request.auth != null && request.auth.uid == uid;
+      allow list, write: if false;
+    }
+    // Business reads/mutations use authenticated callables with fresh authority.
     match /{document=**} {
       allow read, write: if false;
     }

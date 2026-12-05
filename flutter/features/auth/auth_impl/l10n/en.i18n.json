@@ -60,5 +60,14 @@
     "incorrectCode": "This code is not correct. Check it and try again.",
     "networkError": "Could not reach the server. Check your connection and try again.",
     "tooManyAttempts": "Too many wrong codes. Request a new code."
+  },
+  "identity": {
+    "title": "P24",
+    "welcome": "Welcome to P24",
+    "subtitle": "Sign in to access your account. Your role is verified securely.",
+    "google": "Continue with Google",
+    "apple": "Continue with Apple",
+    "error": "We could not verify your account. Check your connection and sign-in setup, then try again.",
+    "retry": "Retry saved session"
   }
 }

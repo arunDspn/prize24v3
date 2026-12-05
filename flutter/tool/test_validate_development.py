@@ -15,6 +15,7 @@ class DevelopmentMappingTests(unittest.TestCase):
         self.addCleanup(self.temp.cleanup)
         self.workspace = Path(self.temp.name) / "flutter"
         source = Path(__file__).resolve().parents[1]
+        project = json.loads((source / "config/clients/p24.json").read_text())["environments"]["development"]["firebaseProjectId"]
         files = [
             "config/clients/p24.json",
             "apps/p24/android/app/src/development/google-services.json",
@@ -23,7 +24,8 @@ class DevelopmentMappingTests(unittest.TestCase):
             "apps/p24/ios/Runner.xcodeproj/project.pbxproj",
             "apps/p24/lib/firebase_options_development.dart",
             "../firebase/.firebaserc",
-            "../firebase/functions/.env.p24-v3",
+            "../firebase/firebase.json",
+            f"../firebase/functions/.env.{project}",
         ]
         for name in files:
             target = self.workspace / name
@@ -40,6 +42,22 @@ class DevelopmentMappingTests(unittest.TestCase):
         data["project_info"]["project_id"] = "another-client"
         path.write_text(json.dumps(data))
         with self.assertRaisesRegex(ValueError, "Android project mismatch"):
+            validate(self.workspace)
+
+    def test_rejects_missing_firestore_region(self):
+        path = self.workspace.parent / "firebase/firebase.json"
+        data = json.loads(path.read_text())
+        del data["firestore"]["location"]
+        path.write_text(json.dumps(data))
+        with self.assertRaisesRegex(ValueError, "Firestore region must be explicit"):
+            validate(self.workspace)
+
+    def test_rejects_project_number_mismatch(self):
+        path = self.workspace / "apps/p24/android/app/src/development/google-services.json"
+        data = json.loads(path.read_text())
+        data["project_info"]["project_number"] = "0000000000000"
+        path.write_text(json.dumps(data))
+        with self.assertRaisesRegex(ValueError, "Android project number mismatch"):
             validate(self.workspace)
 
     def test_rejects_dart_options_from_another_app(self):

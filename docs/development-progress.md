@@ -49,9 +49,107 @@ application does not depend on the temporary CLI copy.
 - iOS simulator launch passes on iPhone 17e (iOS 27.0): the starter sign-in screen renders after the awaited Firebase initialization. Screenshot captured at `/private/tmp/p24-ios-smoke.png`.
 - Simulator is shut down after verification to release RAM. Use `make ios-build` and `make ios-run IOS_DEVICE=YOUR_IOS_DEVICE_ID` for subsequent local checks.
 
+## Phase 2 — identity and shop-scoped Staff QR (implementation; hosted acceptance pending)
+
+User decision R-16 supersedes invitation onboarding: person signs in as Customer,
+shows Firebase UID QR, and Owner scans through **Add as Staff Scanner under each
+shop** to activate Staff for that shop. No email sender, invitation domain,
+expiry, token or separate invite acceptance is required. FRD-01/04/05/07/08, the
+knowledge base and decision register reflect this decision; other product
+proposals remain unapproved.
+
+Development project changed by user on 2026-12-04 to `prize24v3`, project number
+`1053587140868`. Android/iOS development apps were registered there and native
+service files/Dart options regenerated using FlutterFire. Backend alias, scoped
+parameters, Owner tool, tests, instructions and client manifest now use the new
+project. `p24-v3` references in Phase 1 and earlier deployment evidence are history.
+
+Implemented:
+
+- Firebase Google/Apple sign-in entry points replace active sample email/password
+  routes. Firebase owns credentials; no provider tokens are stored by business code.
+- Server-resolved role/deployment/status, live protected access-document watching,
+  online refresh at resume, fail-closed UI and suppression of late session results.
+- Ordinary Customer registration, own profile/UID QR and optional contact phone
+  explicitly labeled unverified; no client-writable authorization/profile records.
+- Owner-only shop Add as Staff Scanner, duplicate-frame suppression, stable
+  request IDs for uncertain retries, Staff assignment management and removal.
+- Atomic Staff role/membership/shop assignment plus immutable audits; partial
+  unassignment retains Staff, final removal restores Customer without changing UID
+  or rewriting profile, visits, rewards or follows.
+- Trusted initial Owner script using IAM/ADC and a pre-existing Google/Apple
+  Customer. Singleton Owner invariant is transactional; replacement is refused.
+- Paged Owner directory, minimal assigned-shop directory for Staff, current backend
+  authority on each operation and strict profile-field allowlisting.
+- Android camera declaration and shared provider source maintained; no Android
+  build/emulator/device execution. iOS camera permission, Apple entitlements and
+  flavor-derived Google client/URL configuration are maintained.
+- Backend schemas, audit vocabulary, setup and hosted acceptance runbook in
+  `firebase/README.md`; native provider setup in the app Firebase guide.
+
+Verification evidence:
+
+- All 94 tests across affected Flutter packages pass: 43 auth, 13 home and 38 host.
+  Includes role revocation/late response/sign-out, exact UID QR rendering,
+  Customer→Staff→Customer hiding/restoration, automatic dashboard routing from an
+  open Customer QR, and scanner retry/frame suppression.
+- All 14 backend tests pass, including concurrent sole-Owner provisioning,
+  invalid/foreign/unauthorized Staff QR, preserved Customer records, idempotency,
+  partial/final removal, rollback on mandatory audit failure, and current-role
+  revalidation even for replay of a completed request.
+- Five client/native/Firebase mapping tests pass, including project-number isolation
+  and required explicit Firestore region;
+  development mapping is valid for `prize24v3` / `1053587140868`.
+- iOS auth plist configuration is repeatable and preserves other URL schemes;
+  native plist/project validation passes. An app-owned phase survives FlutterFire
+  regeneration and reads the selected flavor source service file.
+- Development iOS simulator build passes after the project switch. The built app's
+  service plist was verified as `prize24v3` / `1053587140868`; simulator launch
+  renders the Google/Apple sign-in screen. Screenshot: `/private/tmp/p24-phase2-ios-smoke.png`.
+- Firestore default Native database exists in `prize24v3` / `asia-south1`.
+  The initial rules deployment auto-created an empty `nam5` database; after an
+  emptiness check and explicit user approval it was deleted/recreated in the
+  planned region. Config now requires an explicit region to prevent recurrence.
+- All four Node.js 22 Functions are deployed in `asia-south1`: `readiness`,
+  `identitySession`, `identityAction` and `identityDirectory`. The final
+  `identityAction` update includes role checks before request reconciliation.
+  A seven-day cleanup policy applies only to generated Functions container images
+  in the development `gcf-artifacts` repository, not to business data or audits.
+- Hosted smoke checks confirm all four callables return 401/UNAUTHENTICATED without
+  credentials. `firebase/functions/scripts/check-callables.cjs` supports a real
+  sign-in token through a local environment variable for authenticated readiness.
+- Firestore rules compiled/released to `prize24v3` after recreation: own
+  access-document get only, no client writes or collection listing; remaining
+  business access denied. Hosted authenticated acceptance requires real sign-in.
+
+External gates and remaining acceptance:
+
+1. Earlier `p24-v3` deployment was blocked by Blaze; that project is no longer the
+   active target. The selected `prize24v3` now accepts deployment and its Functions
+   and Firestore rules are live. Authentication/provider setup remains pending.
+2. Hosted Auth inspection in `prize24v3` returned `CONFIGURATION_NOT_FOUND`: initialize Firebase
+   Authentication and configure real Google/Apple OAuth/provider credentials,
+   then regenerate public native/Dart options together. No credentials are invented.
+3. Intended development Owner UID and trusted operator verification are still
+   needed. No real account was granted Owner or Staff.
+4. With hosted providers/Functions ready, verify authenticated readiness, ordinary
+   Customer sign-in, trusted Owner grant, a real iOS camera scan, live revocation,
+   Customer history preservation, duplicate requests and direct rules denial.
+   Use an existing trusted development shop; full shop creation UI is Phase 3.
+5. Android native verification remains external; remote GitHub CI awaits pushing.
+
+- Final workspace analysis has zero errors/warnings and 12 informational
+  diagnostics. Archipelago DI/test-prerequisite checks pass.
+- Final simulator smoke uses the built `prize24v3` app; iPhone 17e is shut down
+  after verification to release memory.
+
+Phase 2 is not complete until its hosted/provider/camera acceptance is recorded.
+No production resource, store release or approved privacy/Owner-transfer workflow
+has been configured.
+
 ## Next milestones
 
-2. Identity, Owner provisioning, Staff lifecycle, Customer QR, and audit recording.
+2. Finish hosted acceptance for identity, Owner provisioning, shop-scoped Staff QR, Customer QR and audit recording.
 3. Shops, reward catalogs, milestones, and bucket allocation controls.
 4. Transactional check-ins, cumulative loyalty, and pending milestone entitlements.
 5. Reward allocation, inventory, Customer rewards, and Owner handover.

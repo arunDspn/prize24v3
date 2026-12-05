@@ -11,14 +11,19 @@ resolution: workspace
 dependencies:
   auth_api:
     path: ../auth_api
+  cloud_firestore: ^6.6.0
+  cloud_functions: ^6.3.3
   core_infrastructure_api:
     path: ../../../shared/core_infrastructure_sdk/core_infrastructure_api
   dependencies:
     path: ../../../shared/dependencies
   feature_sdk:
     path: ../../../shared/feature_sdk
+  firebase_auth: ^6.5.4
+  firebase_core: ^4.13.0
   flutter:
     sdk: flutter
+  google_sign_in: ^7.2.0
   identifiers:
     path: ../../../shared/identifiers
   locale_core:
@@ -54,3 +59,6 @@ archipelago:
       depends_on:
         - storage_sdk_shared_preferences
 
+
+flutter:
+  uses-material-design: true

@@ -1,35 +1,76 @@
-# Firebase Configuration
+# Firebase and native sign-in setup
 
-Each flavor has its own Firebase app. Put its config files here:
+Development maps to hosted Firebase `prize24v3`, bundle/package ID
+`com.prize24.p24.dev`, Functions region `asia-south1`, deployment
+`p24-development`. Staging/production have no Firebase configuration and fail
+closed at runtime. Keep a separate mapping for each future client/environment.
 
-```
-android/app/src/
-├── development/google-services.json    ← Add your dev Firebase config
-├── staging/google-services.json
-└── production/google-services.json
-ios/config/
-├── development/GoogleService-Info.plist
-├── staging/GoogleService-Info.plist
-└── production/GoogleService-Info.plist
-```
+Public development configuration is committed at:
 
-Use your own flavor names for the directories.
+- `android/app/src/development/google-services.json`
+- `ios/config/development/GoogleService-Info.plist`
+- `lib/firebase_options_development.dart`
+- `firebase.json` (FlutterFire build-configuration mapping)
 
-## How the build picks the right file
+Never place provider secrets, service-account keys or signing material in these
+files. Firebase initialization is awaited before app startup; it does not silently
+skip an invalid deployment.
 
-- **Android:** a Firebase-backed brick (push FCM, Crashlytics, Firebase Analytics, Remote Config) adds the `com.google.gms.google-services` Gradle plugin to `android/settings.gradle.kts` and `android/app/build.gradle.kts`. The plugin reads `android/app/src/<flavor>/google-services.json` for the flavor being built. The plugin's `missingGoogleServicesStrategy` is `WARN`, so the project builds before the files exist. Once every flavor has its file, change it to `ERROR` in `android/app/build.gradle.kts`.
-- **iOS:** the same brick adds a `Copy Firebase Config` Run Script phase to the Runner target. It copies `ios/config/<flavor>/GoogleService-Info.plist` into the app, taking `<flavor>` from the part of the build configuration after the last `-` (`Debug-staging` gives `staging`). A missing file prints a warning and the build goes on.
-- Without the files, `Firebase.initializeApp()` fails inside its try/catch, the app boots, and the Firebase-backed vendors are skipped.
+## Google
 
-Each flavor needs its own application ID on Android and bundle ID on iOS, registered in its Firebase project.
+1. Initialize Firebase Authentication in the `prize24v3` console and enable Google
+   using the intended project support identity. No production project is configured.
+2. Register Android signing SHA fingerprints for the development and eventual
+   release certificates in Firebase. Do this without running Android locally;
+   Android native verification belongs on another machine/CI.
+3. Download refreshed iOS/Android public service files after OAuth setup. The
+   iOS file must contain `CLIENT_ID` and `REVERSED_CLIENT_ID`; Android configuration
+   must contain the matching OAuth clients. Keep the flavor paths above.
+4. Re-run FlutterFire configuration for **development only**, preserving the
+   native flavor/build configuration mapping and generating
+   `lib/firebase_options_development.dart` with the iOS client ID. Do not hand-edit
+   generated options or point another environment at the development project.
+5. Run `make config-check` from the repository root.
 
-## Setup Instructions
+The existing FlutterFire Xcode phase bundles the selected flavor service file.
+An app-owned **P24 Native Auth** Xcode phase runs
+`ios/scripts/configure_auth.sh`, reading the selected flavor source file to install
+its Google client ID and reversed URL scheme into the built app Info.plist. This
+phase survives FlutterFire regeneration and preserves unrelated URL schemes. It
+can run repeatedly. Missing OAuth keys leave Google sign-in unavailable; the
+Dart service checks the iOS client ID before invoking native Google Sign-In.
+No guessed OAuth ID is used. FlutterFire uses the configured Android flavor
+service file through the Google Services Gradle plugin.
 
-1. Create a Firebase app per flavor (development, staging, production) with that flavor's application ID and bundle ID
-2. Download `google-services.json` and `GoogleService-Info.plist` from the Firebase console, or run `firebase apps:sdkconfig <ANDROID|IOS> <app-id>`
-3. Place them in the directories above
+Current FlutterFire mapping covers `Debug-development`; configure the matching
+Profile/Release development mappings through FlutterFire before those builds.
+Staging/production require their own Firebase identities, options and mappings.
 
-## FlutterFire CLI
+## Apple
 
-`flutterfire configure` writes a single set of files and a `firebase_options.dart`, not one set per flavor. Use it for a one-flavor app, or run it with `--out=lib/firebase_options_<flavor>.dart` and pass those options to `Firebase.initializeApp(options: ...)`.
+Enable Apple in Firebase Authentication and Sign in with Apple on the matching
+Apple Developer App ID. Configure the provider's required team/key/service
+settings privately in the provider console. `ios/Runner/Runner.entitlements`
+contains the native Apple sign-in capability and is referenced by Runner build
+configurations. Device signing profiles must include that capability.
 
+Flutter uses Firebase's native Apple provider. Android uses its provider web
+flow and requires the configured Apple service ID/redirect URI. Keep that setup
+maintained, but run Android builds/device checks elsewhere. Do not merge accounts
+or grant Staff based on names, contact phone or matching unverified email.
+
+## Camera and Staff
+
+Customer signs in first, then shows the QR containing their Firebase UID. Owner
+opens a shop's **Add as Staff Scanner**; scanning activates Staff for that shop
+through the backend. No email invitations, domain or invitation link are required.
+iOS includes a camera usage description; Android declares camera permission and
+an optional camera feature. Denied/unavailable cameras have a recoverable error
+state. Real camera acceptance needs iOS hardware; a simulator smoke run cannot
+establish that a physical QR scan works.
+
+## Backend and Owner
+
+See [backend setup](../../../../firebase/README.md) for development deployment,
+IAM-backed initial Owner provisioning, schemas and hosted acceptance checks.
+The app never self-provisions Owner and never treats a cached role as authority.

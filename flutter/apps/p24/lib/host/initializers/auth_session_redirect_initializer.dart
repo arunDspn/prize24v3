@@ -33,7 +33,14 @@ class AuthSessionRedirectInitializer({
     try {
       final sdk = authSDK ?? getIt<AuthSDK>();
       _subscription = sdk.statusStream.listen((_) {
-        if (sdk.isAuthenticated) _leaveAuthShell();
+        if (sdk.isAuthenticated) {
+          _leaveAuthShell();
+        } else if (sdk.currentStatus == AuthStatus.unauthenticated &&
+            !router.currentPath.startsWith(AuthGuard.authPath)) {
+          unawaited(
+            router.replacePath(AuthGuard.authPath).catchError((_) => null),
+          );
+        }
       });
       return const InitializerResult.success();
     } catch (e) {

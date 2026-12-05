@@ -6,9 +6,9 @@ void main() {
   tearDown(() => debugDefaultTargetPlatformOverride = null);
 
   for (final platform in [TargetPlatform.android, TargetPlatform.iOS]) {
-    test('development selects p24-v3 on $platform', () {
+    test('development selects prize24v3 on $platform', () {
       debugDefaultTargetPlatformOverride = platform;
-      expect(firebaseOptionsForFlavor('development').projectId, 'p24-v3');
+      expect(firebaseOptionsForFlavor('development').projectId, 'prize24v3');
     });
   }
 
