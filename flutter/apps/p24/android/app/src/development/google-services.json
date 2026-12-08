@@ -12,7 +12,20 @@
           "package_name": "com.prize24.p24.dev"
         }
       },
-      "oauth_client": [],
+      "oauth_client": [
+        {
+          "client_id": "1053587140868-ck3el69ala9qlt28l3pvuq098c1k6a35.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.prize24.p24.dev",
+            "certificate_hash": "a447e6fb498eee483ea43a02fd18d090463be94b"
+          }
+        },
+        {
+          "client_id": "1053587140868-5dcqfcsbsgt7bec7fnp1mqppt7ub4idc.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
       "api_key": [
         {
           "current_key": "AIzaSyBn3mcq17EiLbSWczYVIxzYkjDC0OxwNqs"
@@ -20,7 +33,19 @@
       ],
       "services": {
         "appinvite_service": {
-          "other_platform_oauth_client": []
+          "other_platform_oauth_client": [
+            {
+              "client_id": "1053587140868-5dcqfcsbsgt7bec7fnp1mqppt7ub4idc.apps.googleusercontent.com",
+              "client_type": 3
+            },
+            {
+              "client_id": "1053587140868-j9t7mmh1q1vog2frlltu5idebbvdbulq.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "com.prize24.p24.dev"
+              }
+            }
+          ]
         }
       }
     }
