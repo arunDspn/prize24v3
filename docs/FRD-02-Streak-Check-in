@@ -1,5 +1,29 @@
 # FRD-02: Streak & Check-in
 
+### Confirmed configuration amendment — 2026-12-08 (R-17/R-18)
+
+User decision: this deployment operates in India only. Shop setup does not ask for
+timezone or currency: use fixed `Asia/Kolkata` and `INR` server defaults. Shop-local
+day boundaries remain authoritative; device timezone never sets eligibility.
+
+Owner may edit a milestone threshold at any time. Preserve its stable milestone
+ID, prior definition versions, cumulative credited visits and all earned reward
+snapshots. For an unearned milestone, when the new threshold has already been
+passed, it becomes due on the next eligible credited visit. Example: changing
+7 to 2 while a customer has 5 visits makes the target visit 6. Configuration edits
+do not immediately credit visits or issue gifts. Raising a threshold uses the new
+future threshold. A previously earned stable milestone is not earned again.
+“Tomorrow” means the next eligible check-in (subject to the existing shop-local
+one-visit/day cap), not an automatic calendar-day award. This does not introduce
+recurring/modulo rewards. Phase 4 must evaluate the current terms and progress
+atomically; the Phase 3 pure target-policy tests do not prove a deployed check-in.
+
+These decisions supersede the timezone/currency input and restricted milestone-edit
+proposals below. Shop lifecycle/archive, reward quantities, inventory, library-change
+settlement and deletion proposals remain unapproved. Current configuration uses
+versioned immutable IDs, never threshold text as the permanent milestone identity.
+
+
 **Project:** P24  
 **Version:** 1.2  
 **Domain:** Streak & Check-in  
@@ -208,7 +232,7 @@ If a previously unachieved applicable milestone threshold is reached:
 - The system records the 5-visit milestone achievement.
 - The associated gift remains pending Owner allocation.
 
-The number 5 is illustrative; Owner-configured shop milestone thresholds are authoritative, not hardcoded modulo values. On an ordinary visit, show success without the gift picker. On a newly reached milestone, show all active buckets of the connected library; Staff may prepare a selection, and only Owner confirms allocation. Closing the picker leaves the entitlement pending.
+The number 5 is illustrative; Owner-configured shop milestone thresholds are authoritative, not hardcoded modulo values. Under R-18, an unearned milestone whose edited threshold is already passed becomes due on the next eligible visit; preserve cumulative visits and the stable milestone identity. On an ordinary visit, show success without the gift picker. On a newly reached milestone, show all active buckets of the connected library; Staff may prepare a selection, and only Owner confirms allocation. Closing the picker leaves the entitlement pending.
 
 ### STR-FR-008 — Prevent Duplicate Achievements
 
@@ -221,7 +245,7 @@ The system shall prevent duplicated milestone achievements caused by:
 
 For a nonrepeatable milestone, the same customer/shop/milestone combination may produce only one achievement.
 
-**Confirmed KB §7.3:** Each milestone is earned once per customer/shop/milestone. Repeating cycles or resetting progress are outside the confirmed baseline. Configuration edits, retroactive awards and reward quantity remain review choices (P-08).
+**Confirmed KB §7.3:** Each milestone is earned once per customer/shop/milestone. Repeating cycles or resetting progress are outside the confirmed baseline. R-18 confirms edits at any time with stable IDs/version snapshots and next-eligible-visit adjustment; no immediate retroactive award. Reward quantity and deletion remain review choices (P-08).
 
 ### STR-FR-009 — Create Pending Reward Eligibility
 
@@ -479,7 +503,7 @@ The system must not treat a network timeout as proof that a check-in failed or s
 |---|---|---|
 | Bill validation | Required nonblank string; preserve leading zeros; trim edge whitespace; positive amount in shop currency minor units; no extra minimum | P-06 |
 | Second distinct bill that day | Reject credited check-in; keep only failure audit, no completed bill reservation | P-07 |
-| Milestone edits | Stable milestone IDs/versioned terms; prospective changes only; no automatic retroactive awards; one gift unit per milestone | P-08 |
+| Milestone edits | Owner edits any time with stable IDs/versioned terms; preserve progress/earned rewards; lowered passed threshold due next eligible visit, no immediate issuance. Quantity remains proposed | R-18; quantity P-08 |
 | Corrections/refunds | Owner reasoned compensating transaction; never erase check-in/audit or release an already-used bill for ordinary reuse | P-09 |
 | Inactivity/expiry | No cumulative progress expiry for MVP; missed days never reset progress | P-10 |
 | Recipients and UI | Active Customer recipients only; own progress and pending rewards under FRD-04 | P-13/P-15/P-25 |

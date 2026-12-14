@@ -147,10 +147,109 @@ Phase 2 is not complete until its hosted/provider/camera acceptance is recorded.
 No production resource, store release or approved privacy/Owner-transfer workflow
 has been configured.
 
+## Phase 3 — shops and reward configuration (implementation; hosted acceptance pending)
+
+Implementation tasks (2026-12-08):
+
+1. **Shops and whole-library links:** Owner create/rename and detail UI, whole-library
+   selection/replacement/disconnection, selected-shop Staff onboarding entry and
+   shop-specific read-only Staff view. New shops have no implicit library link.
+   Current shop IDs and all Customer histories survive configuration edits.
+2. **Reward catalog hierarchy:** Owner create/edit libraries, buckets and items,
+   active catalog flags, immutable parent IDs, document-ID paging and shop-connected
+   Staff browsing. Shared libraries expose new item definitions to every linked
+   shop; no per-shop item association or shared physical inventory is introduced.
+3. **Configured visit milestones:** Owner creates/edits positive integral thresholds per
+   shop at any time, with stable IDs independent of thresholds, immutable version
+   snapshots, unique current-threshold guards and read-only Staff viewing. No hardcoded milestone cycle, bucket restriction,
+   check-in, immediate entitlement or reward allocation is generated here. The
+   tested next-visit target contract handles lowering 7→2 at 5 visits as target 6
+   without resetting cumulative progress or reissuing an already-earned milestone.
+4. **Bucket allocation controls:** Owner explicitly enables/disables independent
+   allocation on create/edit; omitted permission defaults false. Audits retain
+   previous/new permission, actor, server timestamp and library/bucket context.
+   Staff cannot alter the switch. It does not filter milestone bucket selection
+   or change the separate Owner milestone/handover requirements.
+5. **Authorization/rules/reliability:** new `catalogAction`/`catalogDirectory`
+   callables use current deployment/role/membership, parent validation, bounded
+   pages and post-query revocation rechecks. Mutations use transactional audits,
+   caller request fingerprints and optimistic revisions; uncertain UI submissions
+   retain the request ID and block another change until reconciled. Privileged
+   data clears on authority loss, including late responses. Explicit recursive
+   catalog/shops/request deny rules retain the own-access-get-only client model.
+
+Requirements decisions and scope:
+
+- Confirmed baseline R-05/R-06/R-09/R-14/R-15/R-16, plus user decisions R-17/R-18; FRD-01 SHOP-FR-001…007,
+  FRD-03 GFT-FR-001…004/020…024, FRD-02 STR-FR-007/008 configuration and FRD-07
+  configuration/immutable audit requirements. Source tests are not hosted AC passes.
+- User decision 2026-12-08: India only, no timezone/currency setup inputs; use
+  fixed Asia/Kolkata and INR (R-17). Owner may edit milestones at any time (R-18).
+  When an unearned lowered threshold is behind existing progress, the next eligible
+  visit qualifies: 7→2 at 5 visits targets 6. Stable milestone IDs, cumulative visits
+  and earned reward snapshots remain intact; no recurring/modulo cycle is added.
+  FRD-01/02/03/04/07, the knowledge base and decision register record the amendment.
+  Shop lifecycle/archive, milestone deletion/quantities and inventory proposals
+  remain unapproved. Phase 4 must apply the adjustment in its transaction.
+- Catalog active flags follow the confirmed eligible-active-definition model;
+  no shop lifecycle controls, destructive deletion, stock/reservation/expiry,
+  scanner issuance or reward settlement policies are silently approved.
+- Phase 4 owns check-ins/cumulative progress/pending entitlements. Phase 5 owns
+  Bucket Scanner/allocation/inventory/handover. Its transaction must re-read the
+  current bucket switch and assignment at allocation commit; no Phase 3 test claims
+  that a future allocation endpoint is verified.
+- Staff onboarding remains an existing Customer Firebase UID QR scanned by the
+  Owner under the selected shop. Phase 2 remaining acceptance stays open below.
+
+Verification evidence:
+
+- Backend TypeScript build and all 33 tests pass (14 existing identity/readiness,
+  15 catalog service tests, three milestone target-policy tests and one rules
+  source-contract regression). Includes
+  multi-shop whole-library updates, cross-parent/deployment denial, Staff/Customer
+  mutation denial, permission audits, post-query revocation/disconnection,
+  duplicate requests, concurrent edits and rollback on audit failure. Store
+  doubles enforce Firestore read-before-write ordering and transactional rollback;
+  no Firebase emulators were started. Rules test checks source grants only, not
+  hosted rule evaluation or compilation.
+- Full workspace analysis passes with zero errors/warnings and the same 12
+  informational diagnostics recorded after Phase 2. Full `melos run build`
+  regeneration and DI/test-prerequisite manifest checks pass; generated files
+  and Archipelago marker records were not edited by hand.
+- All 108 tests across the affected Flutter packages pass: 43 auth, 27 home
+  (including 14 new catalog unit/widget tests), and 38 host. New tests exercise
+  bucket create/edit opt-in, milestone create/edit with stable identity, Staff/Customer direct
+  routes, authority loss, late results, optimistic edits, request reconciliation
+  and repeat-submit suppression. Existing UID QR/role routing regressions pass.
+- Five client/native/Firebase mapping tests pass; validator confirms `prize24v3`
+  / `1053587140868`, Functions/Firestore `asia-south1`. Android shared source and
+  native configuration remain maintained; no local Android execution.
+
+- Final development iOS simulator build passes after the milestone edit update:
+  `flutter build ios --simulator --debug --no-pub --flavor development -t
+  lib/main_development.dart` builds `Runner.app` (Xcode 109.0 seconds). The built
+  service plist is verified as `prize24v3` / `1053587140868` /
+  `com.prize24.p24.dev`. No new authenticated native flow or physical camera
+  acceptance is claimed; those remain gated on real providers/accounts.
+
+Remaining verification and release gates:
+
+1. Deploy the two new catalog callables/rules to the hosted development project;
+   this implementation has not deployed them or changed hosted business records.
+2. With real Google/Apple Customer, verified Owner and assigned Staff accounts,
+   execute the Phase 3 hosted runbook in `firebase/README.md`: create/edit/link
+   hierarchy, multiple-shop visibility, threshold duplication/retry, bucket switch
+   audits, stale editor/revoked Staff denial and authenticated direct rules denial.
+3. Keep all Phase 2 provider/Owner/physical camera/hosted authorization and history
+   acceptance checks open. Android native validation remains external.
+
+Phase 3 is not marked complete until deployment and authenticated acceptance are
+recorded. No production resources, release, account grant or stock policy changed.
+
 ## Next milestones
 
 2. Finish hosted acceptance for identity, Owner provisioning, shop-scoped Staff QR, Customer QR and audit recording.
-3. Shops, reward catalogs, milestones, and bucket allocation controls.
+3. Finish hosted acceptance for shops, reward catalogs, milestones, and bucket allocation controls.
 4. Transactional check-ins, cumulative loyalty, and pending milestone entitlements.
 5. Reward allocation, inventory, Customer rewards, and Owner handover.
 6. Followers, FCM broadcasts, Owner audit tools, and CSV.

@@ -1,7 +1,9 @@
 const assert = require('node:assert/strict');
 const base = 'https://asia-south1-prize24v3.cloudfunctions.net';
 (async () => {
-  for (const name of ['readiness', 'identitySession', 'identityAction', 'identityDirectory']) {
+  const names = ['readiness', 'identitySession', 'identityAction', 'identityDirectory'];
+  if (process.argv.includes('--include-catalog')) names.push('catalogAction', 'catalogDirectory');
+  for (const name of names) {
     const response = await fetch(`${base}/${name}`, {
       method: 'POST', headers: {'Content-Type': 'application/json'},
       body: JSON.stringify({data:{}}), signal: AbortSignal.timeout(30000),

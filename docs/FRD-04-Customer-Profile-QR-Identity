@@ -1,5 +1,16 @@
 # FRD-04: Customer Profile & QR Identity
 
+### Confirmed milestone adjustment — 2026-12-08 (R-18)
+
+Owner may edit milestone thresholds at any time. Customer cumulative credited
+visits and earned rewards are preserved, with stable milestone identity and earned
+term snapshots. An unearned milestone lowered below current progress becomes due
+on the next eligible check-in: 7→2 with 5 visits targets visit 6. Configuration edits
+do not immediately issue rewards or reset visits; already-earned milestones remain
+earned. The India-only deployment uses Asia/Kolkata and INR without setup inputs
+(R-17). Transactional progress display/check-in integration remains Phase 4.
+
+
 **Project:** P24  
 **Version:** 1.0 — 2026-12-01  
 **Status:** Complete review draft — confirmed baseline plus proposed defaults  

@@ -1,5 +1,17 @@
 # FRD-07 — Audit Logs
 
+### Confirmed milestone configuration audit — 2026-12-08 (R-17/R-18)
+
+Owner may edit milestone thresholds at any time. Audit each create/edit with actor,
+shop, stable milestone ID, previous/new threshold, configuration revision, request
+ID and server timestamp. Preserve immutable definition-version and earned-reward
+snapshots. Configuration edits do not rewrite credited visits, achievements or
+allocations. An unearned threshold lowered below current progress is due at the
+next eligible check-in (7→2 at 5 visits targets visit 6); that future achievement
+requires its own check-in/achievement audit. Already-earned stable milestones do
+not reissue. India-only operation uses fixed Asia/Kolkata and INR, no setup inputs.
+
+
 ## 1. Document Information
 
 | Attribute | Details |

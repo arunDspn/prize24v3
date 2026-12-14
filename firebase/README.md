@@ -39,7 +39,7 @@ Protected collections: `deployment/current` (single Owner UID/deployment),
 (Customer data), `memberships/{uid}` (current/last membership period),
 `requests/{hash}` (caller/request fingerprint and committed result), and
 `audit/{eventId}` (immutable server event envelope). Shop records are consumed
-from `shops/{id}`; shop creation is Phase 3. Every shop must have the current
+from `shops/{id}`; shop creation/configuration is provided by the Phase 3 catalog APIs below. Every shop must have the current
 `deploymentId`; an archived shop cannot receive a new assignment.
 
 Only `access/{ownUid}` has a direct client **get** rule, for live role refresh.
@@ -129,3 +129,116 @@ and Owner/Staff acceptance have not run. The following gates remain.
 
 Unit tests use a rollback-capable store double; they do not run Firebase emulators
 or establish that hosted IAM, deployed rules or provider credentials work.
+
+## Phase 3 configuration APIs (source implementation; deployment pending)
+
+Both new callables use the existing development parameters for `prize24v3`
+(`1053587140868`), deployment `p24-development`, region `asia-south1`.
+
+`catalogAction`: `{operation, data}`. Every mutation requires the current active
+Owner, a caller-scoped `requestId`, and strict allowlisted fields. Updates require
+`revision` from the current record (legacy trusted shop records use revision 0).
+A stale revision returns `failed-precondition`; reload before editing. Unknown
+transport outcomes must retry the exact payload/request ID before a new change.
+Current Owner authority is checked even for reconciliation of completed requests.
+
+| Operation | Data besides requestId |
+| --- | --- |
+| createShop / updateShop | name; update also shopId, revision |
+| setShopLibrary | shopId, revision, libraryId (null disconnects) |
+| createLibrary / updateLibrary | name, active; update also id, revision |
+| createBucket / updateBucket | libraryId, name, active, independentAllocationEnabled; update also id, revision |
+| createItem / updateItem | libraryId, bucketId, name, active; update also id, revision |
+| createMilestone / updateMilestone | shopId, visits (positive safe integer); update also id, revision |
+
+The bucket switch defaults false if omitted at creation and is explicit on edit.
+Only Owner can set it. No per-milestone bucket subsets, stock values, role changes,
+parent moves, deletion/archive, earned rewards or issuance fields are accepted.
+Shop names are required. India-only operation uses fixed Asia/Kolkata and INR
+server defaults, with no timezone/currency setup inputs (R-17). Lifecycle/archive
+proposals remain unapproved. Owner can edit thresholds at any time (R-18), retaining
+the stable milestone ID, prior versions, cumulative visits and earned reward terms.
+An unearned threshold lowered below existing progress is due on the next eligible
+visit: 7→2 at 5 visits targets visit 6. `nextMilestoneVisit` in `milestones.ts`
+encodes `max(currentThreshold, creditedVisits + 1)` for unearned milestones and
+null for an already-earned stable milestone. This API never resets visits or
+immediately issues rewards. Phase 4 must use this helper with authoritative current
+config/progress and the earned-identity guard in its check-in transaction. Milestone
+deletion, quantities, stock and library settlement remain outside this approval.
+
+`catalogDirectory`: `{section, cursor?, shopId?, libraryId?, bucketId?}`. Sections:
+shops, libraries, buckets, items, milestones. Pages are limited to 50 and ordered
+by document ID; use `nextCursor` until null (milestones display their threshold).
+Supplying shopId for shops or libraryId for libraries retrieves that one record.
+Owner can browse all configuration; Staff must supply a currently assigned shop.
+For catalog descendants Staff must also supply that shop's linked library; parent
+buckets are independently validated. Staff receives only operational fields,
+never creator/permission-updater/audit metadata. Customers are denied. Page reads
+recheck authorization and the connection after the query; singleton reads use a
+single transaction. Neither endpoint trusts a client role or ID as authorization.
+
+Physical paths:
+
+- `shops/{shopId}`: deploymentId, name, giftLibraryId (null initially), internal
+  active status, fixed timezone/currency, creator/updater server timestamps/UIDs, revision.
+- `shops/{shopId}/milestones/{milestoneId}`: stable ID independent of threshold,
+  deploymentId, shopId, visits, adjustmentPolicy, effectiveAt, creator/updater
+  timestamps/UIDs, revision. `versions/{revision}` stores immutable terms; parent
+  `milestoneThresholds/visits-{threshold}` guards unique current thresholds within
+  the shop. Editing releases the old threshold guard and claims the new one in
+  the same transaction. Replay returns its original result without rewinding terms.
+- `libraries/{libraryId}/buckets/{bucketId}/items/{itemId}`: hierarchy of central
+  definitions, each with deploymentId, name, active, timestamps/UIDs, revision.
+  Buckets include independentAllocationEnabled, permissionUpdatedBy/At. Items
+  retain both parent IDs. IDs cannot move between parents through the API.
+- `catalogRequests/{sha256(actorUid:requestId)}`: deployment, caller, canonical
+  fingerprint, result and server timestamp; same transaction as mutation/audit.
+
+Audits: SHOP_CREATED/UPDATED, SHOP_GIFT_LIBRARY_CONNECTED/DISCONNECTED,
+SHOP_MILESTONE_CREATED/UPDATED, GIFT_LIBRARY_CREATED/UPDATED, GIFT_BUCKET_CREATED/UPDATED,
+GIFT_ITEM_CREATED/UPDATED, CATALOG_ACTION_REJECTED. Bucket events include old/new
+permission and parent IDs; configuration edits include bounded before/after data.
+Mandatory audit failure rolls back configuration and request result. Rejected
+business actions commit a failure event only. No allocation/redemption records
+or Customer histories are rewritten. Whole-library links automatically include
+new definitions; they never establish shared physical inventory.
+
+Rules explicitly deny direct access to shops and all descendants, libraries and
+all descendants, and catalog request records. The only direct client grant is
+still the user's own access-document get. No new indexes are needed: all catalog
+queries are parent-collection document-ID pages. Rule source regression tests do
+not replace hosted rules compilation/evaluation.
+
+Phase 4 must validate current shop configuration and R-18 milestone adjustment for check-ins. Phase 5 must
+validate the current bucket flag, active hierarchy, linked library, actor and shop
+assignment in each independent allocation transaction. The flag does not gate
+milestone bucket selection; Owner milestone allocation and handover stay separate.
+No allocation endpoint or Bucket Scanner is delivered by this configuration phase.
+
+### Phase 3 hosted acceptance (still open)
+
+After deploying the two catalog Functions and rules to the configured development
+project, run `node functions/scripts/check-callables.cjs --include-catalog` from
+`firebase/` to check unauthenticated denial on all six callables. The flag is
+opt-in while the two new endpoints remain undeployed. Then use a verified real
+Owner and a real assigned Staff account:
+
+1. Create/edit two shops; create/edit libraries, buckets and items. Link both shops
+   to one complete library; a newly created item must appear in each without a
+   per-shop gift association. Replace/disconnect one link without changing history.
+2. Create/edit configured thresholds (for example change 7 to 2); repeat a
+   threshold and retry a request. Verify stable ID, old/new versions and audits,
+   unique current thresholds, preserved Customer visits/earned rewards and no
+   immediate visits/entitlements/stock/allocations. Transactional next-visit earning
+   requires Phase 4; pure policy tests are not hosted check-in acceptance.
+3. Create a bucket with switch off, enable it on create/edit, then disable it.
+   Inspect immutable before/after permission audits and timestamp/actor evidence.
+4. Attempt every mutation as Staff/Customer. Attempt other-shop/foreign-parent
+   browsing and a stale Staff session after unassignment/disconnection. All deny.
+5. Verify direct Firestore get/list/write denial on catalog trees and audit/request
+   records with authenticated Owner, Staff and Customer tokens; own access get works.
+6. Verify two simultaneous Owner edits: one commits, the stale revision fails;
+   an uncertain replay returns its original result with no second success audit.
+
+Phase 2 Google/Apple, trusted Owner and physical iOS camera gates remain open.
+Do not turn source/unit tests into hosted acceptance evidence.

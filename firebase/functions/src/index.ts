@@ -3,6 +3,7 @@ import { defineString } from "firebase-functions/params";
 import { HttpsError, onCall } from "firebase-functions/v2/https";
 import { IdentityService, Caller } from "./identity";
 import { FirestoreStore, RecordData } from "./store";
+import { CatalogService } from "./catalog";
 import { readinessFor } from "./readiness";
 
 initializeApp();
@@ -54,3 +55,12 @@ export const identityDirectory = onCall(options, async (request) => {
   return { items: records.filter((r) => r.deploymentId === identity.deploymentId),
     nextCursor: records.length === 50 ? records.at(-1)!.id : null };
 });
+
+const catalog = (): CatalogService => new CatalogService(new FirestoreStore(), deploymentId.value());
+export const catalogAction = onCall(options, (request) => {
+  const user = caller(request.auth);
+  const data = object(request.data);
+  if (typeof data.operation !== "string") throw new HttpsError("invalid-argument", "Invalid operation.");
+  return catalog().execute(user, data.operation, object(data.data));
+});
+export const catalogDirectory = onCall(options, (request) => catalog().page(caller(request.auth), object(request.data)));

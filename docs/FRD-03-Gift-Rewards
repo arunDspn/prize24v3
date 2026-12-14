@@ -1,5 +1,29 @@
 # FRD-03: Gift & Rewards
 
+### Confirmed configuration amendment — 2026-12-08 (R-17/R-18)
+
+User decision: this deployment operates in India only. Shop setup does not ask for
+timezone or currency: use fixed `Asia/Kolkata` and `INR` server defaults. Shop-local
+day boundaries remain authoritative; device timezone never sets eligibility.
+
+Owner may edit a milestone threshold at any time. Preserve its stable milestone
+ID, prior definition versions, cumulative credited visits and all earned reward
+snapshots. For an unearned milestone, when the new threshold has already been
+passed, it becomes due on the next eligible credited visit. Example: changing
+7 to 2 while a customer has 5 visits makes the target visit 6. Configuration edits
+do not immediately credit visits or issue gifts. Raising a threshold uses the new
+future threshold. A previously earned stable milestone is not earned again.
+“Tomorrow” means the next eligible check-in (subject to the existing shop-local
+one-visit/day cap), not an automatic calendar-day award. This does not introduce
+recurring/modulo rewards. Phase 4 must evaluate the current terms and progress
+atomically; the Phase 3 pure target-policy tests do not prove a deployed check-in.
+
+These decisions supersede the timezone/currency input and restricted milestone-edit
+proposals below. Shop lifecycle/archive, reward quantities, inventory, library-change
+settlement and deletion proposals remain unapproved. Current configuration uses
+versioned immutable IDs, never threshold text as the permanent milestone identity.
+
+
 **Project:** P24  
 **Version:** 1.2  
 **Domain:** Gift & Rewards  
@@ -262,7 +286,7 @@ The workflow shall:
 
 The milestone shall not be awarded again merely because the Owner confirms its gift allocation.
 
-**Confirmed:** Milestone selection shows all active buckets of the shop-linked library and permits item selection; Staff can prepare selection, but only Owner finalizes. Per-milestone bucket restrictions are not approved (P-03/P-08). Earned reward terms and item/configuration changes require the snapshot policy proposed in P-03/P-08.
+**Confirmed:** Milestone selection shows all active buckets of the shop-linked library and permits item selection; Staff can prepare selection, but only Owner finalizes. Per-milestone bucket restrictions are not approved (P-03/P-08). R-18 preserves earned milestone terms and reward snapshots across threshold edits. Item/library settlement and reward quantity proposals remain P-03/P-08.
 
 ### GFT-FR-013 — Prevent Duplicate Milestone Allocation
 

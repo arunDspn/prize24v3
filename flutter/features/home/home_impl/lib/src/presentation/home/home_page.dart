@@ -60,6 +60,16 @@ class const HomePage({super.key}) extends StatelessWidget {
                     ),
                   ] else ...[
                     Text(l10n.shops, style: context.typography.heading.h3),
+                    if (session.role == IdentityRole.owner) ...[
+                      FilledButton(
+                        onPressed: () => _openCatalog(context, 'shops'),
+                        child: Text(context.homeL10n.catalog.manageShops),
+                      ),
+                      OutlinedButton(
+                        onPressed: () => _openCatalog(context, 'libraries'),
+                        child: Text(context.homeL10n.catalog.libraries),
+                      ),
+                    ],
                     if (state.loading) const LinearProgressIndicator(),
                     if (state.failed) Text(l10n.actionError),
                     if (!state.loading && state.shops.isEmpty)
@@ -74,6 +84,14 @@ class const HomePage({super.key}) extends StatelessWidget {
                               Text(
                                 shop['name'] as String? ?? shop['id'] as String,
                                 style: context.typography.heading.h5,
+                              ),
+                              OutlinedButton(
+                                onPressed: () => _openCatalog(
+                                  context,
+                                  'shops',
+                                  shopId: shop['id'] as String,
+                                ),
+                                child: Text(context.homeL10n.catalog.open),
                               ),
                               if (session.role == IdentityRole.owner &&
                                   shop['status'] != 'archived')
@@ -133,6 +151,15 @@ class const HomePage({super.key}) extends StatelessWidget {
               ),
             ),
     );
+  }
+
+  Future<void> _openCatalog(
+    BuildContext context,
+    String section, {
+    String? shopId,
+  }) async {
+    await context.router.push(CatalogRoute(section: section, shopId: shopId));
+    if (context.mounted) await context.read<IdentityCubit>().load();
   }
 }
 

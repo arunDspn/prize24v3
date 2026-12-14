@@ -5,6 +5,7 @@ import 'package:dependencies/auto_route.dart';
 import 'package:dependencies/state.dart';
 import 'package:feature_sdk/feature_sdk.dart';
 import 'package:home_impl/src/di/home_container.dart';
+import 'package:home_impl/src/domain/catalog_service.dart';
 import 'package:home_impl/src/l10n/home_translations.g.dart';
 import 'package:home_impl/src/presentation/identity/bloc/identity_cubit.dart';
 import 'package:home_impl/src/router/home_router.dart';
@@ -135,6 +136,7 @@ class _HomeShellPageState()
                   _syncLocale();
                   return HomeScope(
                     authSDK: _lease.get<AuthSDK>(),
+                    catalog: _lease.get<CatalogService>(),
                     child: BlocProvider(
                       create: (_) =>
                           IdentityCubit(_lease.get<IdentityService>()),
@@ -159,6 +161,7 @@ class _HomeShellPageState()
 class const HomeScope({
   /// Logs the user out from the dashboard.
   required final AuthSDK authSDK,
+  required final CatalogService catalog,
   required super.child,
   super.key,
 }) extends InheritedWidget {
@@ -167,7 +170,8 @@ class const HomeScope({
       context.getInheritedWidgetOfExactType<HomeScope>()!;
 
   @override
-  bool updateShouldNotify(HomeScope oldWidget) => authSDK != oldWidget.authSDK;
+  bool updateShouldNotify(HomeScope oldWidget) =>
+      authSDK != oldWidget.authSDK || catalog != oldWidget.catalog;
 }
 
 /// Routes a container build or teardown failure to `FlutterError.onError`

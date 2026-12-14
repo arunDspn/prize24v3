@@ -1,5 +1,29 @@
 # P24 — FRD Reconciliation, Conflicts & Decision Register
 
+### Confirmed configuration amendment — 2026-12-08 (R-17/R-18)
+
+User decision: this deployment operates in India only. Shop setup does not ask for
+timezone or currency: use fixed `Asia/Kolkata` and `INR` server defaults. Shop-local
+day boundaries remain authoritative; device timezone never sets eligibility.
+
+Owner may edit a milestone threshold at any time. Preserve its stable milestone
+ID, prior definition versions, cumulative credited visits and all earned reward
+snapshots. For an unearned milestone, when the new threshold has already been
+passed, it becomes due on the next eligible credited visit. Example: changing
+7 to 2 while a customer has 5 visits makes the target visit 6. Configuration edits
+do not immediately credit visits or issue gifts. Raising a threshold uses the new
+future threshold. A previously earned stable milestone is not earned again.
+“Tomorrow” means the next eligible check-in (subject to the existing shop-local
+one-visit/day cap), not an automatic calendar-day award. This does not introduce
+recurring/modulo rewards. Phase 4 must evaluate the current terms and progress
+atomically; the Phase 3 pure target-policy tests do not prove a deployed check-in.
+
+These decisions supersede the timezone/currency input and restricted milestone-edit
+proposals below. Shop lifecycle/archive, reward quantities, inventory, library-change
+settlement and deletion proposals remain unapproved. Current configuration uses
+versioned immutable IDs, never threshold text as the permanent milestone identity.
+
+
 **Review date:** 2026-12-01  
 **Project / technology:** P24 / Flutter + Firebase  
 **Status:** Ten FRDs drafted and reconciled for review; requirements are not frozen  
@@ -57,6 +81,8 @@ FRD-05 describes authentication contracts but delegates operational QR onboardin
 | R-14 | Current backend role/assignment enforces revocation; hidden UI/cached tokens never establish permission | KB §§2/3/12; 01/02/03/05/08/09 |
 | R-15 | Owner enables independent allocation per bucket at creation/edit; enabled bucket permits Owner/assigned Staff direct allocation, no later Owner approval per Staff allocation | User 2026-12-01; supersedes KB O-03; 01/03/05/07/08 |
 | R-16 | Customer signs in first and shows Firebase UID QR; Owner scans via Add as Staff Scanner under each shop, directly activating Staff for that shop. Invitation delivery/token/expiry/acceptance proposals are superseded; same UID/history and removal rules remain | User 2026-12-03; 01/04/05/07/08 |
+| R-17 | India-only operation: fixed Asia/Kolkata and INR; no timezone/currency setup inputs | User 2026-12-08; 01/02/03/09 |
+| R-18 | Owner edits milestone thresholds at any time; preserve stable IDs, versions, cumulative visits and earned rewards. Lowering 7 to 2 at 5 visits makes the next eligible visit (6) due; no reset, instant issuance or recurring reward | User 2026-12-08; 01/02/03/04/07 |
 
 ### 3.1 Session Decision Evidence
 
@@ -80,7 +106,7 @@ Original C-01…C-12 IDs remain traceable. Drafted resolutions are not approvals
 | C-04 / High | Independent gift vs streak | RESOLVED R-08: no count/reset/milestone consumption |
 | C-05 / High | Allocated gift vs redeemed history | PARTIAL: states distinct R-11; Customer pending/available presentation P-15 |
 | C-06 / Critical | Immutable indefinite audits vs deletion | OPEN: FRD-10/P-24 drafts controlled processing; retention/anonymization policy required |
-| C-07 / High | Whole library vs milestone subsets | RESOLVED R-06: all active buckets; quantities/config edits proposed P-08 |
+| C-07 / High | Whole library vs milestone subsets | RESOLVED R-06: all active buckets; threshold edits confirmed R-18; quantity remains P-08 |
 | C-08 / Critical | Wrong bill/refund/cancelled purchase | OPEN: Owner compensating corrections drafted P-09, not deleting original records |
 | C-09 / Critical | White-label Firebase/identity isolation | OPEN: isolated-project default P-01, project/store ownership not approved |
 | C-10 / Critical | UID QR can be copied | PARTIAL: UID retained R-02/current authorization R-14; recipient/rate controls P-13/P-26; no physical-presence guarantee |
@@ -103,18 +129,18 @@ Original C-01…C-12 IDs remain traceable. Drafted resolutions are not approvals
 
 ## 5. Completed Defaults for Review
 
-P-05 and the R-16 replacement of P-18 are CONFIRMED. Other rows remain PROPOSED. Future approval must update affected FRDs and KB together. Unavailable policy evidence is identified separately below.
+P-05 and the R-16 replacement of P-18 are CONFIRMED. R-17/R-18 partly resolve P-02/P-08; their remaining details and other rows remain PROPOSED. Future approval must update affected FRDs and KB together. Unavailable policy evidence is identified separately below.
 
 | ID | Drafted default / review choice | Status | Owning FRDs |
 |---|---|---|---|
 | P-01 | Separate Firebase project/business, separate non-production mapping; client-owned project/store accounts where feasible; validate brand/app/environment mapping | PROPOSED | 09/05 |
-| P-02 | Require shop name/timezone/currency; optional address/contact/image; Active/Inactive/Archived; block new operations when inactive; archive instead of hard-delete | PROPOSED | 01 |
+| P-02 | Shop name required; timezone/currency fixed for India without setup inputs (R-17). Optional display fields and Active/Inactive/Archived/archive rules still proposed | PARTLY CONFIRMED R-17; lifecycle PROPOSED | 01 |
 | P-03 | Explicit whole-library link, initially disconnected; one active link/shop, multiple library definitions permitted; names/parent references required; preserve earned snapshots/outstanding terms on edits; no milestone subset filter | PROPOSED additions to R-06 | 01/03 |
 | P-04 | Limited physical stock per shop/item; reserve at final allocation, consume at Owner handover, release once on approved cancellation/expiry; pending entitlement reserves nothing | PROPOSED | 03 |
 | P-05 | Owner enables independent allocation per bucket at creation/edit; enabled bucket allows Owner and assigned Staff direct allocation, no later Owner approval; Owner handover still required | CONFIRMED R-15 | 03/08; 01/05/07 |
 | P-06 | Nonblank bill string, trim edge whitespace, preserve case/leading zeros; positive amount in shop currency minor units; no additional minimum | PROPOSED | 02/07 |
 | P-07 | Reject second credited visit on same customer/shop/day; keep failure audit only, no completed bill reservation for second distinct bill | PROPOSED handling; daily cap confirmed | 02/07 |
-| P-08 | Stable/versioned milestones; prospective edits only, no retroactive rewards; one unit/milestone. Configured one-time milestones already confirmed | PROPOSED edits/quantity | 01/02/03 |
+| P-08 | Stable/versioned milestones editable any time, retaining cumulative visits and earned terms. Already-passed lowered thresholds become due on next eligible visit (R-18); one unit/quantity and deletion remain proposed | PARTLY CONFIRMED R-18; quantity/deletion PROPOSED | 01/02/03 |
 | P-09 | Owner reasoned correction/reversal; preserve original check-in/audit and bill key. Metadata correction does not change credit; reversal reduces credited total once with reviewed reward handling | PROPOSED | 02/03/07 |
 | P-10 | No cumulative progress expiry for MVP; missed-day reset already prohibited | PROPOSED expiry | 02 |
 | P-11 | Optional gift expiry disabled by default; snapshot at allocation; release reservation once on expiry; no default milestone-entitlement expiry | PROPOSED | 03 |
@@ -178,7 +204,7 @@ P-23 needs a trusted operator and accepted business-ownership evidence. P-01 nee
 | O-04 Independent limits | P-26 |
 | O-05 Bill validation | P-06 |
 | O-06 Second bill storage | P-07 |
-| O-07 Milestone/library changes | P-03/P-08 |
+| O-07 Milestone/library changes | Milestone edit adjustment/earned preservation confirmed R-18; library settlement and quantity remain P-03/P-08 |
 | O-08 Allocated gift visibility | P-15/P-25 |
 | O-09 Re-follow | P-17 |
 | O-10 Staff marketing | P-16 |
@@ -188,7 +214,7 @@ P-23 needs a trusted operator and accepted business-ownership evidence. P-01 nee
 | O-14 Privacy/backup retention | P-24 |
 | O-15 Reversal/returns | P-09/P-12 |
 | O-16 Messaging/consent/inbox | P-21/P-22/P-24 |
-| O-17 Milestone subsets/quantity | R-06 all active buckets; quantity/edit P-08 |
+| O-17 Milestone subsets/quantity | R-06 all active buckets; edits R-18; quantity remains P-08 |
 | O-18 Project/store ownership | P-01 |
 
 Audit AUD-OQ-010/011 are closed by R-08. Remaining AUD-OQ-005 → P-09; 008/012/013/014/017/018 → P-22/P-24; 015 → P-25; 016 → P-24. Event granularity/search/index/export-size details remain technical design decisions.
@@ -232,7 +258,7 @@ Every independent allocation records shop/library/bucket/item, customer, initiat
 - [x] Draft remaining defaults for review with explicit proposal status.
 - [x] Incorporate confirmed bucket enablement/direct Staff allocation across FRDs and KB.
 - [x] Preserve C/D/O identifiers, source and status.
-- [ ] Review/approve or revise proposals other than confirmed P-05 and R-16/P-18; supply policy inputs.
+- [ ] Review/approve or revise proposals other than confirmed P-05, R-16/P-18 and the R-17/R-18 portions of P-02/P-08; supply policy inputs.
 - [ ] Freeze requirements after decisions and policy blockers are settled or explicitly scoped out.
 - [ ] Derive SRS/TDD: one schema/event catalog, security rules, Functions, FCM reconciliation, release runbooks and screen details.
 - [ ] Implement and execute acceptance criteria; these drafts do not claim passing application tests.

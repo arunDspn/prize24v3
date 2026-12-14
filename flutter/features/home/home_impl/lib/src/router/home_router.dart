@@ -1,4 +1,5 @@
 import 'package:dependencies/auto_route.dart';
+import 'package:home_impl/src/presentation/catalog/catalog_page.dart';
 import 'package:home_impl/src/presentation/home/home_page.dart';
 import 'package:home_impl/src/presentation/home_shell_page.dart';
 import 'package:home_impl/src/presentation/profile/profile_page.dart';
@@ -19,6 +20,7 @@ class HomeRouter() extends RootStackRouter {
         AutoRoute(page: HomeRoute.page, path: '', initial: true),
         AutoRoute(page: ProfileRoute.page, path: 'profile'),
         AutoRoute(page: SettingsRoute.page, path: 'settings'),
+        AutoRoute(page: CatalogRoute.page, path: 'catalog/:section'),
         AutoRoute(
           page: AddStaffScannerRoute.page,
           path: 'shops/:shopId/add-staff',

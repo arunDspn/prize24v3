@@ -1,5 +1,29 @@
 # FRD-01: Shop Management
 
+### Confirmed configuration amendment — 2026-12-08 (R-17/R-18)
+
+User decision: this deployment operates in India only. Shop setup does not ask for
+timezone or currency: use fixed `Asia/Kolkata` and `INR` server defaults. Shop-local
+day boundaries remain authoritative; device timezone never sets eligibility.
+
+Owner may edit a milestone threshold at any time. Preserve its stable milestone
+ID, prior definition versions, cumulative credited visits and all earned reward
+snapshots. For an unearned milestone, when the new threshold has already been
+passed, it becomes due on the next eligible credited visit. Example: changing
+7 to 2 while a customer has 5 visits makes the target visit 6. Configuration edits
+do not immediately credit visits or issue gifts. Raising a threshold uses the new
+future threshold. A previously earned stable milestone is not earned again.
+“Tomorrow” means the next eligible check-in (subject to the existing shop-local
+one-visit/day cap), not an automatic calendar-day award. This does not introduce
+recurring/modulo rewards. Phase 4 must evaluate the current terms and progress
+atomically; the Phase 3 pure target-policy tests do not prove a deployed check-in.
+
+These decisions supersede the timezone/currency input and restricted milestone-edit
+proposals below. Shop lifecycle/archive, reward quantities, inventory, library-change
+settlement and deletion proposals remain unapproved. Current configuration uses
+versioned immutable IDs, never threshold text as the permanent milestone identity.
+
+
 **Project:** P24  
 **Version:** 1.2  
 **Domain:** Shop Management  
@@ -240,8 +264,8 @@ Permanent deletion of shops with historical activity should be disallowed.
 | `name` | String | Shop name |
 | `description` | String | Optional details |
 | `giftLibraryId` | String/null | Selected entire library; null means disconnected |
-| `timezone` | String | Proposed IANA shop timezone, P-02 |
-| `currency` | String | Proposed configured currency, P-02/P-06 |
+| `timezone` | String | Fixed Asia/Kolkata for India, R-17 |
+| `currency` | String | Fixed INR for India, R-17 |
 | `status` | String | Proposed lifecycle state |
 | `createdBy` | UID | Creator |
 | `createdAt` | Timestamp | Creation time |
@@ -308,7 +332,7 @@ These are review proposals, not confirmed product choices:
 
 | Decision | Proposed behavior | Register |
 |---|---|---|
-| Shop fields | Require name, shop timezone and currency; description/address/contact/image optional | P-02 |
+| Shop fields | Require name; fixed India defaults Asia/Kolkata and INR, no timezone/currency setup inputs; other display fields optional | R-17; remaining P-02 proposals |
 | Lifecycle | Active accepts new operations; Inactive/Archived block new scans and broadcasts; preserve history | P-02 |
 | Deletion | Archive shops with history; no permanent deletion through the app | P-02 |
 | Library connection | Explicit Owner connection to one whole library; no per-milestone bucket restrictions | P-03 |

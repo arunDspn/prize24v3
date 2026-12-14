@@ -1,7 +1,9 @@
 import 'package:dependencies/di.dart';
 import 'package:feature_sdk/feature_sdk.dart';
+import 'package:home_impl/src/data/firebase_catalog_service.dart';
 import 'package:home_impl/src/di/home_imports.dart';
 import 'package:home_impl/src/di/injector.dart';
+import 'package:home_impl/src/domain/catalog_service.dart';
 
 /// Home's own DI container (ADR-039).
 ///
@@ -17,5 +19,6 @@ final homeContainer = FeatureContainer(
 /// Fills [child]: the imports first, then the generated local DI.
 void buildHomeContainer(GetIt child, GetIt root) {
   importHomeGlobals(child, root);
+  child.registerLazySingleton<CatalogService>(FirebaseCatalogService.new);
   initHomeLocalDI(child);
 }

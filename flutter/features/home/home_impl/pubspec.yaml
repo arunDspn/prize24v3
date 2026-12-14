@@ -11,6 +11,7 @@ resolution: workspace
 dependencies:
   auth_api:
     path: ../../auth/auth_api
+  cloud_functions: ^6.3.3
   dependencies:
     path: ../../../shared/dependencies
   feature_sdk:

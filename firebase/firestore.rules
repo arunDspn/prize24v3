@@ -7,6 +7,17 @@ service cloud.firestore {
       allow get: if request.auth != null && request.auth.uid == uid;
       allow list, write: if false;
     }
+    // Phase 3 configuration is callable-only, including every nested bucket,
+    // item and milestone. Staff never acquires direct catalog write permission.
+    match /shops/{document=**} {
+      allow read, write: if false;
+    }
+    match /libraries/{document=**} {
+      allow read, write: if false;
+    }
+    match /catalogRequests/{requestId} {
+      allow read, write: if false;
+    }
     // Business reads/mutations use authenticated callables with fresh authority.
     match /{document=**} {
       allow read, write: if false;

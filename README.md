@@ -109,7 +109,7 @@ an iPhone simulator. Android configuration is present; native Android verificati
 must run elsewhere. Development Functions/rules deployment follows in Phase 2.
 
 Phase 2 adds transactional identity/Staff operations, live role invalidation,
-Customer UID QR and immutable transition audits. Shop creation follows in Phase 3;
-Staff scanning consumes existing trusted shop records. Phase 2 is not marked
+Customer UID QR and immutable transition audits. Phase 3 now implements shop creation and reward configuration in source;
+Staff scanning consumes the selected trusted shop record. Phase 3 catalog deployment and authenticated acceptance remain pending; see the backend guide. Phase 2 is not marked
 complete until the hosted Google/Apple, Owner, camera and authorization acceptance
 checks in [development progress](docs/development-progress.md) pass.

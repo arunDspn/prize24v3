@@ -26,6 +26,7 @@ class const HomeManifest()
           AutoRoute(page: HomeRoute.page, path: '', initial: true),
           AutoRoute(page: ProfileRoute.page, path: 'profile'),
           AutoRoute(page: SettingsRoute.page, path: 'settings'),
+          AutoRoute(page: CatalogRoute.page, path: 'catalog/:section'),
           AutoRoute(
             page: AddStaffScannerRoute.page,
             path: 'shops/:shopId/add-staff',

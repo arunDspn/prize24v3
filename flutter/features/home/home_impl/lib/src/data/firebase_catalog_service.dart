@@ -1,0 +1,38 @@
+import 'package:cloud_functions/cloud_functions.dart';
+import 'package:home_impl/src/domain/catalog_service.dart';
+
+class const FirebaseCatalogService() implements CatalogService {
+  Future<Map<String, dynamic>> _call(
+    String endpoint,
+    Map<String, dynamic> data,
+  ) async {
+    try {
+      final result = await FirebaseFunctions.instanceFor(region: 'asia-south1')
+          .httpsCallable(endpoint)
+          .call<Object?>(data);
+      return Map<String, dynamic>.from(result.data! as Map);
+    } on FirebaseFunctionsException catch (error) {
+      if ([
+        'invalid-argument',
+        'permission-denied',
+        'unauthenticated',
+        'not-found',
+        'already-exists',
+        'failed-precondition',
+      ].contains(error.code)) {
+        throw CatalogRejection(error.code);
+      }
+      rethrow;
+    }
+  }
+
+  @override
+  Future<Map<String, dynamic>> page(Map<String, dynamic> query) =>
+      _call('catalogDirectory', query);
+
+  @override
+  Future<Map<String, dynamic>> execute(
+    String operation,
+    Map<String, dynamic> data,
+  ) => _call('catalogAction', {'operation': operation, 'data': data});
+}
