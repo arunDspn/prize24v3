@@ -99,7 +99,7 @@ The system shall not require visits to occur on consecutive days.
 
 A gap between visits shall not, by itself, reset the accumulated eligible visit total.
 
-**Confirmed:** At most one credited visit per customer/shop/shop-local calendar day; reject duplicate bills within a shop. The authoritative server time and shop timezone determine the day. Minimum amount, bill normalization and non-credit retention of a second distinct bill remain proposed under P-06/P-07.
+**Confirmed:** At most one credited visit per customer/shop/shop-local calendar day; reject duplicate bills within a shop. The authoritative server time and shop timezone determine the day. R-20/P-06 requires a nonblank, edge-trimmed bill number with case and leading zeros preserved, and a positive INR amount with up to two decimal places. R-21/P-07 rejects a second distinct bill on the same day, retaining only its failure audit and scoped rejection result.
 
 ### STR-BR-004 — No Cross-Shop Milestone
 
@@ -391,7 +391,7 @@ The unique key derives from shop, customer and authoritative shop-local date.
 | `billNumber` | Normalized bill number under the approved policy |
 | `checkInId` | Accepted transaction reference |
 
-The unique key derives from shop ID and normalized bill number. Bill normalization is P-06.
+The unique key derives from shop ID and normalized bill number. Bill normalization is confirmed by R-20/P-06.
 
 ### `shopProgress/{progressId}`
 
@@ -473,7 +473,7 @@ The system must not treat a network timeout as proof that a check-in failed or s
 | Invalid bill amount | Reject |
 | Missing bill number | Reject |
 | Duplicate bill within shop, any date/customer | Reject and audit; no bill reservation or count |
-| Same customer/shop/local date with distinct bills | Reject second credited visit; non-credit storage policy P-07 |
+| Same customer/shop/local date with distinct bills | Reject and audit; no completed bill reservation (R-21/P-07) |
 | Milestone reached but no gift allocated | Preserve milestone and pending Owner allocation |
 | Owner delays allocation | Achievement stays recorded and pending |
 | Staff role is removed mid-scan | Revalidate and deny unauthorized confirmation |
@@ -507,8 +507,8 @@ The system must not treat a network timeout as proof that a check-in failed or s
 
 | Choice | Proposed behavior; not approved | Register |
 |---|---|---|
-| Bill validation | Required nonblank string; preserve leading zeros; trim edge whitespace; positive amount in shop currency minor units; no extra minimum | P-06 |
-| Second distinct bill that day | Reject credited check-in; keep only failure audit, no completed bill reservation | P-07 |
+| Bill validation | Required nonblank string; preserve case and leading zeros; trim edge whitespace; positive INR amount, at most two decimal places, stored in paise; no extra minimum | CONFIRMED R-20/P-06 |
+| Second distinct bill that day | Reject credited check-in; keep failure audit and rejection result, no completed bill reservation | CONFIRMED R-21/P-07 |
 | Milestone edits | Owner edits any time with stable IDs/versioned terms; preserve progress/earned rewards; lowered passed threshold due next eligible visit, no immediate issuance. Quantity remains proposed | R-18; quantity P-08 |
 | Corrections/refunds | Owner reasoned compensating transaction; never erase check-in/audit or release an already-used bill for ordinary reuse | P-09 |
 | Inactivity/expiry | No cumulative progress expiry for MVP; missed days never reset progress | P-10 |

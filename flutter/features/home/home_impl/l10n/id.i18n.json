@@ -89,5 +89,31 @@
     "independentHelp": "Bucket aktif mengizinkan Owner dan Staff yang ditugaskan mengalokasikan langsung. Alokasi tonggak dan setiap penyerahan tetap memerlukan konfirmasi Owner.",
     "milestoneHelp": "Tetapkan satu target hadiah untuk toko ini. Target dapat diubah kapan saja.",
     "visitThreshold": "${visits} kunjungan yang memenuhi syarat"
+  },
+  "loyalty": {
+    "checkIn": "Check-in pelanggan",
+    "scanCustomer": "Pindai QR UID pelanggan untuk mencatat kunjungan toko.",
+    "customer": "Pelanggan",
+    "billNumber": "Nomor tagihan",
+    "billAmount": "Jumlah tagihan (INR)",
+    "invalidBill": "Masukkan nomor tagihan dan jumlah positif dengan maksimal dua angka desimal.",
+    "duplicateBill": "Nomor tagihan ini sudah digunakan di toko ini.",
+    "duplicateDay": "Pelanggan ini sudah check-in di toko ini hari ini.",
+    "invalidCustomer": "Pindai QR pelanggan yang aktif.",
+    "confirm": "Konfirmasi check-in",
+    "scanAnother": "Pindai pelanggan lain",
+    "uncertain": "Hasil check-in belum diketahui. Coba lagi permintaan yang sama untuk memastikan hasilnya.",
+    "actionError": "Permintaan gagal. Periksa koneksi dan izin toko.",
+    "credited": "Kunjungan tercatat",
+    "visitCount": "${visits} kunjungan yang memenuhi syarat",
+    "milestoneEarned": "Target hadiah tercapai!",
+    "earnedTarget": "Target hadiah tercapai: ${visits} kunjungan",
+    "pendingReward": "Hadiah menunggu alokasi Pemilik.",
+    "availableBuckets": "Bucket hadiah yang tersedia",
+    "noBuckets": "Tidak ada bucket hadiah aktif. Hak hadiah telah disimpan.",
+    "myVisits": "Kunjungan & target saya",
+    "noVisits": "Kunjungan muncul setelah check-in pertama.",
+    "nextTarget": "Hadiah berikutnya pada ${visits} kunjungan",
+    "noUpcoming": "Tidak ada target hadiah berikutnya"
   }
 }

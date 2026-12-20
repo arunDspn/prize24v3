@@ -89,5 +89,31 @@
     "independentHelp": "Enabled buckets allow the Owner and assigned Staff to allocate directly. Milestone allocation and every handover still require Owner confirmation.",
     "milestoneHelp": "Configure one reward target for this shop. You can change it at any time.",
     "visitThreshold": "${visits} eligible visits"
+  },
+  "loyalty": {
+    "checkIn": "Customer check-in",
+    "scanCustomer": "Scan the Customer’s UID QR to record a shop visit.",
+    "customer": "Customer",
+    "billNumber": "Bill number",
+    "billAmount": "Bill amount (INR)",
+    "invalidBill": "Enter a bill number and a positive amount with up to two decimal places.",
+    "duplicateBill": "This bill number has already been used at this shop.",
+    "duplicateDay": "This Customer already checked in at this shop today.",
+    "invalidCustomer": "Scan the QR of an active Customer.",
+    "confirm": "Confirm check-in",
+    "scanAnother": "Scan another Customer",
+    "uncertain": "The check-in result is unknown. Retry the same request to confirm its outcome.",
+    "actionError": "Unable to complete the request. Check your connection and shop permissions.",
+    "credited": "Visit recorded",
+    "visitCount": "${visits} eligible visits",
+    "milestoneEarned": "Milestone earned!",
+    "earnedTarget": "Earned reward target: ${visits} visits",
+    "pendingReward": "Reward pending Owner allocation.",
+    "availableBuckets": "Available gift buckets",
+    "noBuckets": "No active gift buckets are available. The earned reward is saved.",
+    "myVisits": "My visits & milestones",
+    "noVisits": "Your visits will appear here after your first check-in.",
+    "nextTarget": "Next reward at ${visits} visits",
+    "noUpcoming": "No upcoming reward target"
   }
 }

@@ -2,6 +2,8 @@ import 'package:dependencies/auto_route.dart';
 import 'package:home_impl/src/presentation/catalog/catalog_page.dart';
 import 'package:home_impl/src/presentation/home/home_page.dart';
 import 'package:home_impl/src/presentation/home_shell_page.dart';
+import 'package:home_impl/src/presentation/loyalty/check_in_page.dart';
+import 'package:home_impl/src/presentation/loyalty/progress_page.dart';
 import 'package:home_impl/src/presentation/profile/profile_page.dart';
 import 'package:home_impl/src/presentation/settings/settings_page.dart';
 import 'package:home_impl/src/presentation/staff/add_staff_scanner_page.dart';
@@ -19,6 +21,8 @@ class HomeRouter() extends RootStackRouter {
       children: [
         AutoRoute(page: HomeRoute.page, path: '', initial: true),
         AutoRoute(page: ProfileRoute.page, path: 'profile'),
+        AutoRoute(page: ProgressRoute.page, path: 'visits'),
+        AutoRoute(page: CheckInRoute.page, path: 'shops/:shopId/check-in'),
         AutoRoute(page: SettingsRoute.page, path: 'settings'),
         AutoRoute(page: CatalogRoute.page, path: 'catalog/:section'),
         AutoRoute(

@@ -290,3 +290,73 @@ account:
 
 Phase 2 Apple sign-in, authenticated role routing and physical iOS camera gates remain open.
 Do not turn source/unit tests into hosted acceptance evidence.
+
+## Phase 4 — check-ins and cumulative loyalty
+
+The authenticated `checkInAction` callable supports `lookup` (resolve an active
+Customer in the selected authorized shop) and `credit` (confirm bill and visit).
+Both accept a scoped `requestId`, `shopId` and `customerUid`. Credit also accepts
+`billNumber` and integer `billAmountMinor` (INR paise). R-20 requires a nonblank
+edge-trimmed bill number, preserving case and leading zeros (maximum 128
+characters), and a positive amount with up to two decimal places. R-21 rejects
+a second same-day visit and leaves the distinct bill available for a later day.
+
+The server derives the date in Asia/Kolkata and reads current role, assigned shop,
+recipient, uniqueness records, progress, follow and embedded milestone terms
+inside a transaction. SHA-256 hashes of JSON tuples key the daily visit
+(shop, UID, date), bill (shop, normalized bill), progress/follow (shop, UID) and
+entitlement (shop, UID, stable milestone ID). The transaction creates:
+
+- `checkIns` and `billKeys`, including historical scanner attribution and bill data.
+- `shopProgress`, incremented exactly once, and the first eligible `follows` record.
+- `milestoneEntitlements` with immutable terms, actual achieved count, library at
+  achievement and status `PENDING_OWNER_ALLOCATION`. The subsequent allocation
+  workflow uses this entitlement. R-18 applies even if a threshold is lowered
+  below the previous count.
+- `requests` with the caller-scoped result and `audit` records
+  (`CHECKIN_COMPLETED`, `MILESTONE_EARNED`, `FOLLOW_CREATED`). Rejections record
+  `CHECKIN_REJECTED`, `CHECKIN_DUPLICATE_DAY` or `BILL_NUMBER_DUPLICATE` and a
+  scoped rejection result where the caller/shop is authorized. Uncertain retries
+  use the original request ID and payload, subject to current scanner authority.
+
+The authenticated `loyaltyDirectory` callable exposes paged `progress` for the
+signed-in Customer and `buckets` for a pending milestone in the authorized shop
+(`shopId`, `entitlementId`). The latter reads all active buckets from the currently
+connected active library, including buckets with independent allocation disabled.
+The earned library reference is preserved for future library-change settlement.
+Fetch failures or closing the success screen leave the entitlement durable.
+The existing deny-by-default rules cover every new collection. A composite
+index on `buckets(libraryId, active)` supports the milestone bucket page.
+
+### Phase 4 hosted acceptance
+
+Use the development project `prize24v3` / `asia-south1`. Deploy the two functions
+and indexes from `firebase/`:
+
+```bash
+firebase deploy --project prize24v3 --only functions:p24:checkInAction,functions:p24:loyaltyDirectory,firestore:indexes --non-interactive
+node functions/scripts/check-callables.cjs --include-catalog --include-checkins
+```
+
+With a real Owner, active Customer and assigned Staff on iOS:
+
+1. Configure a shop with a library, active/inactive buckets and a first-visit
+   milestone. Scan the Customer UID, enter a bill and confirm. Verify the visit
+   total, milestone success and active bucket list; leave it pending.
+2. Scan again at that shop the same day with a different bill. Verify rejection,
+   audit and absence of the second bill key. Repeat the original bill with a
+   different Customer. Verify duplicate-bill rejection.
+3. Use the same bill at a different authorized shop; credit independently. A
+   non-milestone receipt displays the visit total without gift buckets.
+4. On the next India calendar day, credit again. Verify cumulative progress,
+   one-time milestone entitlement and stable follower ID. Lower an unearned
+   threshold behind the total; the next eligible visit earns it.
+5. Lose connectivity during confirmation and retry the same request. Revoke
+   Staff assignment and verify the scanner and in-flight results disappear.
+   Check direct Firestore read/write denial and Customer-only own progress.
+6. On the Customer account open **My visits & milestones** and verify the
+   per-shop count, next eligible milestone, and earned pending reward.
+
+Record actual hosted results in `docs/development-progress.md`. Local source
+tests simulate concurrency and rollback; authenticated hosted tests and a
+physical-camera test establish end-to-end acceptance.

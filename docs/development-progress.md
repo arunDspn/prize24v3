@@ -290,6 +290,58 @@ pass (Xcode 210.6 seconds). The subsequent hosted cutover is recorded below.
   Google sign-in control. The Google sign-in flow was initiated for real Owner
   account acceptance.
 
+## Phase 4 — Customer check-ins, visit counting and milestone rewards (implementation; hosted acceptance pending)
+
+User confirmed R-20/P-06 and R-21/P-07 on 2026-12-21. Require a nonblank
+edge-trimmed, case-preserving bill number with leading zeros retained and a
+positive INR amount with up to two decimal places. Reject and audit a second
+distinct bill for the same customer/shop/India calendar day, leaving its bill
+number available for a later eligible visit. The decision register, FRD-02,
+FRD-07 and knowledge base reflect the approvals.
+
+Implemented:
+
+- Owner/assigned Staff shop check-in entry, Customer UID QR lookup, INR bill
+  form, current shop/customer authority checks, duplicate-frame and repeat-submit
+  suppression, explicit duplicate messages and same-request reconciliation.
+- Atomic shop/day and shop/bill uniqueness, credited check-in with historical
+  scanner/role attribution, cumulative per-shop progress, first eligible follow,
+  earned milestone entitlements and audit/request results. Server time defines
+  the India calendar day. Library availability does not gate visit credit.
+- Current stable milestone identities and revision snapshots are evaluated in the
+  check-in transaction. R-18 lowers an already-passed unearned threshold to the
+  next eligible visit, preserves earlier earned terms and never reissues them.
+- Ordinary success displays the visit count. Newly earned milestones display the
+  pending reward and active buckets from the connected library using a protected
+  paged read. The durable entitlement is consumed by Phase 5 item selection,
+  Owner allocation and handover. Allocation/inventory policies retain their
+  existing review gates.
+- Customer dashboard entry **My visits & milestones** opens paged own shop
+  progress, next target and earned/pending milestone summaries. Staff promotion
+  and other authorization changes hide Customer/privileged data and suppress late
+  results. Existing Firestore rules deny direct business data access.
+
+Verification:
+
+- All 45 backend tests pass, including seven Phase 4 tests for concurrency,
+  Asia/Kolkata midnight, shop isolation, R-18 edits, unfollow preservation,
+  idempotency, current authorization and rollback on audit failure.
+- All 36 Home and 38 host Flutter tests pass, including nine Phase 4 regression
+  cases. Workspace analysis passes with no errors or warnings. Development
+  client/Firebase mapping validation passes.
+- Deployed `checkInAction` and `loyaltyDirectory` to `prize24v3` in
+  `asia-south1` (Node.js 22), with the new bucket index. Firebase CLI lists the
+  deployed index. A direct hosted query could not be run because Application
+  Default Credentials were unavailable. Hosted unauthenticated smoke tests pass
+  for all eight callable endpoints. Authenticated visit,
+  milestone, rules and physical-camera acceptance still require real Customer,
+  Owner and assigned Staff sign-in. Follow the Phase 4 runbook in
+  [firebase/README.md](../firebase/README.md#phase-4-hosted-acceptance).
+- Development iOS simulator build passes (Xcode 110.6 seconds). Built
+  `Runner.app` verified as `com.prize24.p24.dev`, Firebase project
+  `prize24v3` / `1053587140868`. Android source is maintained through the shared
+  app; local execution is iOS only.
+
 ## Next milestones
 
 The [remaining phase schema and implementation plan](firestore-migration-plan.md#7-future-phases) is aligned with the simplified Firestore model as of 2026-12-18.
@@ -298,7 +350,7 @@ The [remaining phase schema and implementation plan](firestore-migration-plan.md
 | --- | --- |
 | 2 | Hosted identity migration and Owner record verified. Complete authenticated app routing, Customer QR and shop-scoped Staff QR/role changes. |
 | 3 | Simplified catalog functions, indexes and rules deployed. Verify shop/catalog configuration, embedded milestones and bucket allocation switch through a real Owner and assigned Staff account. |
-| 4 | Deliver the shop scanner, bill entry, credited `checkIns`, shop-scoped `billKeys`, `shopProgress`, earned `milestoneEntitlements` and first-visit `follows`. Read current milestone terms from the shop and commit consistent visit history and audit records. |
+| 4 | Shop scanner, transactional visit credit, milestone entitlements and Customer progress implemented and deployed to development. Complete authenticated hosted and physical-camera acceptance. |
 | 5 | Add milestone and independent gift allocation, Customer reward views and Owner handover through `allocations`, the existing entitlements and approved shop/item inventory. |
 | 6 | Extend `follows` with unfollow and FCM reconciliation through protected `installations`, `topicSync` and `broadcasts`; add Owner audit browsing and CSV on the existing audit records. |
 | 7 | Implement approved lifecycle, correction, privacy and Owner transfer workflows against the unified user and domain records. Finish white-label provisioning, release automation and operations. |

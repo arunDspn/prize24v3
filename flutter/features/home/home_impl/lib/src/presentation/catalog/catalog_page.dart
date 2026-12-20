@@ -232,6 +232,15 @@ class const _CatalogRecord({
                 child: Text(l10n.connect),
               ),
             if (detail) ...[
+              if (item['status'] == 'active')
+                FilledButton.icon(
+                  onPressed: enabled
+                      ? () =>
+                            context.router.push(CheckInRoute(shopId: recordId))
+                      : null,
+                  icon: const Icon(Icons.qr_code_scanner),
+                  label: Text(context.homeL10n.loyalty.checkIn),
+                ),
               Text(
                 item['giftLibraryId'] == null
                     ? l10n.disconnected

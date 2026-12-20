@@ -1,7 +1,7 @@
 import { getFirestore } from "firebase-admin/firestore";
 
 export type RecordData = Record<string, any>;
-export type Filters = Record<string, string>;
+export type Filters = Record<string, string | boolean>;
 export interface Transaction {
   get(path: string): Promise<RecordData | undefined>;
   list(collection: string, limit: number, filters?: Filters): Promise<RecordData[]>;

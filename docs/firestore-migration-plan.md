@@ -127,7 +127,7 @@ Complete the hosted cutover and identity/catalog acceptance for Phases 2 and 3 b
 
 Read the scanner, recipient and current `shops/{shopId}.milestones` through the existing user and shop model. Use deterministic, collision-safe document keys for the daily check-in, bill, progress, entitlement and follower identities. Commit the accepted visit, uniqueness key, cumulative count, earned entitlements, first-follow state, scoped `requests` result and `audit` events together. Evaluate the current milestone revision with the R-18 next-eligible-visit rule. The entitlement itself is the pending Owner allocation work item; later allocation reads that same record. Phase 6 adds installation synchronization and broadcasts.
 
-Implement the shop scanner and bill entry UI, ordinary and milestone success states, and Customer progress. Verify concurrent daily/bill collisions, retry identity, milestone threshold edits, assignment revocation and preservation of historical records. Resolve P-06/P-07 and other check-in policy inputs in this phase.
+Implement the shop scanner and bill entry UI, ordinary and milestone success states, and Customer progress. Verify concurrent daily/bill collisions, retry identity, milestone threshold edits, assignment revocation and preservation of historical records. P-06/P-07 confirmed by the user on 2026-12-21 (R-20/R-21).
 
 ### Phase 5 — Allocation, inventory and handover
 

@@ -2,6 +2,7 @@ import 'package:auth_api/auth_api.dart';
 import 'package:dependencies/auto_route.dart';
 import 'package:dependencies/state.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:home_impl/src/data/firebase_loyalty_service.dart';
 import 'package:home_impl/src/l10n/home_translations.g.dart';
 import 'package:home_impl/src/presentation/catalog/catalog_page.dart';
 import 'package:home_impl/src/presentation/home/home_page.dart';
@@ -60,6 +61,7 @@ void main() {
         child: HomeScope(
           authSDK: _Auth(),
           catalog: catalog,
+          loyalty: const FirebaseLoyaltyService(),
           child: BlocProvider.value(
             value: identityCubit,
             child: CatalogPage(

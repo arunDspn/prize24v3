@@ -84,6 +84,8 @@ FRD-05 describes authentication contracts but delegates operational QR onboardin
 | R-17 | India-only operation: fixed Asia/Kolkata and INR; no timezone/currency setup inputs | User 2026-12-08; 01/02/03/09 |
 | R-18 | Owner edits milestone thresholds at any time; preserve stable IDs, versions, cumulative visits and earned rewards. Lowering 7 to 2 at 5 visits makes the next eligible visit (6) due; no reset, instant issuance or recurring reward | User 2026-12-08; 01/02/03/04/07 |
 | R-19 | One user document contains profile, role and shop assignments. Trusted Firestore administration changes the initial Owner role in that document. Keep shops, libraries, buckets and items in root collections; current milestones live in shops with immutable versions in audit. Preserve IDs and history during migration | User 2026-12-18 approved [migration plan](firestore-migration-plan.md); 01/03/05/08/09 |
+| R-20 | Check-in requires a nonblank bill number with trimmed edge whitespace, preserved case and leading zeros, and a positive INR amount with at most two decimal places (integer paise) | User 2026-12-21; confirms P-06; 02/07 |
+| R-21 | A second distinct bill for the same customer/shop/local day is rejected and audited; no visit or completed bill reservation is created | User 2026-12-21; confirms P-07; 02/07 |
 
 ### 3.1 Session Decision Evidence
 
@@ -131,7 +133,7 @@ Original C-01…C-12 IDs remain traceable. Drafted resolutions are not approvals
 
 ## 5. Completed Defaults for Review
 
-P-05 and the R-16 replacement of P-18 are CONFIRMED. R-17/R-18 partly resolve P-02/P-08; their remaining details and other rows remain PROPOSED. Future approval must update affected FRDs and KB together. Unavailable policy evidence is identified separately below.
+P-05, P-06, P-07 and the R-16 replacement of P-18 are CONFIRMED. R-17/R-18 partly resolve P-02/P-08; their remaining details and other rows remain PROPOSED. Future approval must update affected FRDs and KB together. Unavailable policy evidence is identified separately below.
 
 | ID | Drafted default / review choice | Status | Owning FRDs |
 |---|---|---|---|
@@ -140,8 +142,8 @@ P-05 and the R-16 replacement of P-18 are CONFIRMED. R-17/R-18 partly resolve P-
 | P-03 | Explicit whole-library link, initially disconnected; one active link/shop, multiple library definitions permitted; names/parent references required; preserve earned snapshots/outstanding terms on edits; no milestone subset filter | PROPOSED additions to R-06 | 01/03 |
 | P-04 | Limited physical stock per shop/item; reserve at final allocation, consume at Owner handover, release once on approved cancellation/expiry; pending entitlement reserves nothing | PROPOSED | 03 |
 | P-05 | Owner enables independent allocation per bucket at creation/edit; enabled bucket allows Owner and assigned Staff direct allocation, no later Owner approval; Owner handover still required | CONFIRMED R-15 | 03/08; 01/05/07 |
-| P-06 | Nonblank bill string, trim edge whitespace, preserve case/leading zeros; positive amount in shop currency minor units; no additional minimum | PROPOSED | 02/07 |
-| P-07 | Reject second credited visit on same customer/shop/day; keep failure audit only, no completed bill reservation for second distinct bill | PROPOSED handling; daily cap confirmed | 02/07 |
+| P-06 | Nonblank bill string, trim edge whitespace, preserve case/leading zeros; positive INR amount with up to two decimal places, stored in minor units; no additional minimum | CONFIRMED R-20 | 02/07 |
+| P-07 | Reject second credited visit on same customer/shop/day; keep failure audit only, no completed bill reservation for second distinct bill | CONFIRMED R-21 | 02/07 |
 | P-08 | Stable/versioned milestones editable any time, retaining cumulative visits and earned terms. Already-passed lowered thresholds become due on next eligible visit (R-18); one unit/quantity and deletion remain proposed | PARTLY CONFIRMED R-18; quantity/deletion PROPOSED | 01/02/03 |
 | P-09 | Owner reasoned correction/reversal; preserve original check-in/audit and bill key. Metadata correction does not change credit; reversal reduces credited total once with reviewed reward handling | PROPOSED | 02/03/07 |
 | P-10 | No cumulative progress expiry for MVP; missed-day reset already prohibited | PROPOSED expiry | 02 |
@@ -186,7 +188,7 @@ P-23 needs a trusted operator and accepted business-ownership evidence. P-01 nee
 | D-02 Inventory | Proposed P-04 |
 | D-03 Staff milestone | CLOSED: pending Owner allocation R-07 |
 | D-04 Repeat milestones | CLOSED: once/customer/shop/milestone R-05 |
-| D-05 Daily visits | CLOSED: at most one credited/customer/shop/local day R-03; second bill handling P-07 |
+| D-05 Daily visits | CLOSED: at most one credited/customer/shop/local day R-03; second bill handling confirmed R-21/P-07 |
 | D-06 Streak expiry | No missed-day reset R-03; broader expiry P-10 |
 | D-07 Visit after unfollow | Proposed P-17 |
 | D-08 Staff notifications | Proposed P-16 |
@@ -204,8 +206,8 @@ P-23 needs a trusted operator and accepted business-ownership evidence. P-01 nee
 | O-02 Deduction timing | P-04 |
 | O-03 Staff independent approval | CLOSED R-15/P-05/D-13; Owner bucket enablement, no per-allocation approval |
 | O-04 Independent limits | P-26 |
-| O-05 Bill validation | P-06 |
-| O-06 Second bill storage | P-07 |
+| O-05 Bill validation | CLOSED R-20/P-06 |
+| O-06 Second bill storage | CLOSED R-21/P-07 |
 | O-07 Milestone/library changes | Milestone edit adjustment/earned preservation confirmed R-18; library settlement and quantity remain P-03/P-08 |
 | O-08 Allocated gift visibility | P-15/P-25 |
 | O-09 Re-follow | P-17 |
@@ -260,7 +262,7 @@ Every independent allocation records shop/library/bucket/item, customer, initiat
 - [x] Draft remaining defaults for review with explicit proposal status.
 - [x] Incorporate confirmed bucket enablement/direct Staff allocation across FRDs and KB.
 - [x] Preserve C/D/O identifiers, source and status.
-- [ ] Review/approve or revise proposals other than confirmed P-05, R-16/P-18 and the R-17/R-18 portions of P-02/P-08; supply policy inputs.
+- [ ] Review/approve or revise proposals other than confirmed P-05/P-06/P-07, R-16/P-18 and the R-17/R-18 portions of P-02/P-08; supply policy inputs.
 - [ ] Freeze requirements after decisions and policy blockers are settled or explicitly scoped out.
 - [ ] Derive SRS/TDD: one schema/event catalog, security rules, Functions, FCM reconciliation, release runbooks and screen details.
 - [ ] Implement and execute acceptance criteria; these drafts do not claim passing application tests.

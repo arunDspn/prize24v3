@@ -3,6 +3,7 @@ const base = 'https://asia-south1-prize24v3.cloudfunctions.net';
 (async () => {
   const names = ['readiness', 'identitySession', 'identityAction', 'identityDirectory'];
   if (process.argv.includes('--include-catalog')) names.push('catalogAction', 'catalogDirectory');
+  if (process.argv.includes('--include-checkins')) names.push('checkInAction', 'loyaltyDirectory');
   for (const name of names) {
     const response = await fetch(`${base}/${name}`, {
       method: 'POST', headers: {'Content-Type': 'application/json'},

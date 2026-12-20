@@ -216,6 +216,13 @@ Whether Staff should have a separate transaction history feature outside the Aud
 | UNAUTHORIZED_SCAN_ATTEMPT | Authenticated user attempts an unauthorized scan | Confirmed |
 | SCAN_FAILED | Scan workflow fails without completing the intended transaction | Confirmed |
 
+Phase 4 uses the shared backend envelope and the knowledge-base event names
+`CHECKIN_COMPLETED`, `CHECKIN_REJECTED`, `BILL_NUMBER_DUPLICATE`,
+`CHECKIN_DUPLICATE_DAY`, `MILESTONE_EARNED` and `FOLLOW_CREATED`.
+The completed event includes previous/resulting totals and entitlement IDs.
+R-20/P-06 and R-21/P-07 require normalized bill details and an audited rejection
+for a second distinct bill on the same local day, with no completed bill key.
+
 ### 8.2 Gift Events
 
 | Event Code | Description | Status |

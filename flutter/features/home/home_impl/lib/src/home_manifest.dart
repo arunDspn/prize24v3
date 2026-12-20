@@ -25,6 +25,8 @@ class const HomeManifest()
         children: [
           AutoRoute(page: HomeRoute.page, path: '', initial: true),
           AutoRoute(page: ProfileRoute.page, path: 'profile'),
+          AutoRoute(page: ProgressRoute.page, path: 'visits'),
+          AutoRoute(page: CheckInRoute.page, path: 'shops/:shopId/check-in'),
           AutoRoute(page: SettingsRoute.page, path: 'settings'),
           AutoRoute(page: CatalogRoute.page, path: 'catalog/:section'),
           AutoRoute(
