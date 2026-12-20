@@ -132,7 +132,28 @@ melos run deps:check                # Direct pins that drift or duplicate the ba
 melos run di:check                  # Injector regions and test harness match the archipelago: declarations
 melos run build-prepare:debug       # Swap to debug dependencies
 melos run build-prepare:production  # Production release: swap debug tooling and Marionette to noop
+melos run asset-gen:generate        # Type-safe asset enums (P24ActionsIcons, ...) in packages/p24_asset/lib/src/generated/
 ```
+
+> **`melos` is a workspace dev dependency, not a global tool.** Run it as
+> `dart run melos …` unless you have run `dart pub global activate melos`.
+
+### Fresh clone setup
+
+Generated code is gitignored, so a fresh clone (or a clean) does not compile
+until you run, from `flutter/`:
+
+```bash
+dart run melos bootstrap               # Resolve packages; seeds shared/app_config/.env
+dart run melos run asset-gen:generate  # packages/p24_asset/lib/src/generated/ (not produced by `build`)
+dart run melos run build               # build_runner: translations, routes, DI, env
+```
+
+Missing outputs show up in `flutter run` as `Error when reading
+'.../translations.g.dart'`, `'.../app_router.gr.dart'` or
+`'.../p24_asset/lib/src/generated/generated.dart'`, and as undefined
+`P24*Icons` getters. Rerun `asset-gen:generate` whenever files under
+`packages/p24_asset/assets/` change.
 
 > **`shared/app_config/.env` is gitignored and auto-seeded.** `melos bootstrap`
 > copies `.env.development` to `.env` if it's missing (via its `hooks.post`,

@@ -36,8 +36,11 @@ This document helps AI coding assistants (Claude Code, Cursor, GitHub Copilot, W
 7. **Marionette MCP** — Debug builds can be driven by an agent: `dart pub global activate marionette_mcp` once, `flutter run` in debug, then `connect` the `marionette` MCP server (registered in `.mcp.json`) to the VM service URI that `flutter run` prints. See "Driving the running app" in `CLAUDE.md`
 
 **Essential commands:**
+Run melos as `dart run melos …` (it is a workspace dev dependency). After a fresh clone or a clean, run `bootstrap`, then `asset-gen:generate`, then `build` before `flutter run` (see "Fresh clone setup" in `CLAUDE.md`).
+
 ```bash
 dart pub get                        # Resolve all packages
+melos run asset-gen:generate        # Type-safe asset enums in packages/p24_asset (not part of `build`)
 melos run build                     # Code generation (injectable, auto_route, envied)
 melos run analyze                   # Static analysis
 melos run test                      # Tests with coverage
