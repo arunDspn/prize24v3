@@ -260,10 +260,10 @@ Permanent deletion of shops with historical activity should be disallowed.
 
 | Field | Type | Purpose |
 |---|---|---|
-| `tenantId` | String | White-label app isolation |
 | `name` | String | Shop name |
 | `description` | String | Optional details |
 | `giftLibraryId` | String/null | Selected entire library; null means disconnected |
+| `milestones` | Array | Current stable-ID visit thresholds and versions |
 | `timezone` | String | Fixed Asia/Kolkata for India, R-17 |
 | `currency` | String | Fixed INR for India, R-17 |
 | `status` | String | Proposed lifecycle state |
@@ -271,19 +271,11 @@ Permanent deletion of shops with historical activity should be disallowed.
 | `createdAt` | Timestamp | Creation time |
 | `updatedAt` | Timestamp | Modification time |
 
-### `staffShopAssignments/{assignmentId}`
+### Staff assignments
 
-| Field | Type | Purpose |
-|---|---|---|
-| `tenantId` | String | Application context |
-| `staffUid` | UID | Authorized Staff member |
-| `shopId` | String | Assigned shop |
-| `active` | Boolean | Assignment state |
-| `assignedByUid` | UID | Owner who assigned |
-| `assignedAt` | Timestamp | Assignment timestamp |
-| `revokedAt` | Timestamp/null | Revocation timestamp |
-
-A stable composite ID or equivalent uniqueness constraint should prevent duplicate active assignments for the same Staff/shop pair.
+Staff assignments live in `users/{uid}.shopIds`. The role and array are updated
+in the same server transaction. Each shop ID appears once. Assignment history is
+recorded in audit events.
 
 All protected operations must validate the latest role and assignment state on the server.
 

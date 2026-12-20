@@ -1,5 +1,5 @@
 import { initializeApp } from "firebase-admin/app";
-import { defineString } from "firebase-functions/params";
+import { defineBoolean, defineString } from "firebase-functions/params";
 import { HttpsError, onCall } from "firebase-functions/v2/https";
 import { IdentityService, Caller } from "./identity";
 import { FirestoreStore, RecordData } from "./store";
@@ -9,10 +9,12 @@ import { readinessFor } from "./readiness";
 initializeApp();
 const region = defineString("P24_FUNCTIONS_REGION");
 const deploymentId = defineString("P24_DEPLOYMENT_ID");
+const maintenance = defineBoolean("P24_MAINTENANCE", { default: false });
 const options = { region, maxInstances: 2 };
 const service = (): IdentityService => new IdentityService(new FirestoreStore(), deploymentId.value());
 function caller(auth: Caller | undefined): Caller {
   if (!auth?.uid) throw new HttpsError("unauthenticated", "Sign in first.");
+  if (maintenance.value()) throw new HttpsError("unavailable", "Development maintenance in progress.");
   return auth;
 }
 function object(data: unknown): RecordData {
@@ -44,15 +46,19 @@ export const identityDirectory = onCall(options, async (request) => {
     return identity.store.run(async (tx) => {
       const current = await identity.access(tx, user.uid);
       if (current.role !== "staff") throw new HttpsError("permission-denied", "Staff access changed.");
-      const records: RecordData[] = await Promise.all(current.shopIds.map(async (id: string) => ({ ...(await tx.get(`shops/${id}`)), id })));
-      return { items: records.filter((s) => s.deploymentId === identity.deploymentId).map((s) => ({ id: s.id, name: s.name ?? s.id, status: s.status })), nextCursor: null };
+      const records = await Promise.all(current.shopIds.map(async (id: string) => {
+        const shop = await tx.get(`shops/${id}`);
+        return shop ? { id, name: shop.name ?? id, status: shop.status } : null;
+      }));
+      return { items: records.filter(s => s !== null), nextCursor: null };
     });
   }
-  const records = await identity.store.list(section === "shops" ? "shops" : "memberships", 50, cursor);
+  const records = section === "shops" ? await identity.store.list("shops", 50, cursor) :
+    await identity.store.list("users", 50, cursor, { role: "staff", status: "active" });
   await identity.store.run(async (tx) => {
     if ((await identity.access(tx, user.uid)).role !== "owner") throw new HttpsError("permission-denied", "Owner access changed.");
   });
-  return { items: records.filter((r) => r.deploymentId === identity.deploymentId),
+  return { items: section === "shops" ? records : records.map(r => ({ uid: r.id, status: r.status, shopIds: r.shopIds })),
     nextCursor: records.length === 50 ? records.at(-1)!.id : null };
 });
 

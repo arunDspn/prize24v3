@@ -117,9 +117,9 @@ Offer notification preference/permission controls under FRD-06. Notification den
 
 ## 6. Data and Authorization Contract
 
-Logical profile fields: `uid`, deployment, display name, provider-backed profile metadata when available, optional phone/verification state, server timestamps. Role/account status are server-managed, never writable through profile updates.
+The approved `users/{uid}` document holds the display name, optional phone/verification state, server timestamps, current role/status and Staff shop IDs. Firebase Auth UID is the document ID and the configured project supplies deployment context. Profile updates use a server-side allowlist. Roles, status and assignments are protected fields.
 
-Read APIs derive subject UID from authentication, not a freely supplied target UID. Use allowlisted update fields. Check-in/progress/entitlement/allocation/follower records remain owned by their respective domains; do not duplicate balances in a writable profile document.
+Read APIs derive subject UID from authentication. Per-shop progress, check-ins, earned entitlements, allocations and follows are queried from their proposed domain collections (`shopProgress`, `checkIns`, `milestoneEntitlements`, `allocations`, `follows`). Current Customer authorization governs access. The signed-in user's own basic user document supports live role updates.
 
 Account/profile change audit metadata must minimize PII. No QR camera images, raw provider tokens or phone verification codes enter audit logs. Historical snapshot retention follows the approved FRD-10 policy.
 

@@ -122,21 +122,18 @@ Verification evidence:
   access-document get only, no client writes or collection listing; remaining
   business access denied. Hosted authenticated acceptance requires real sign-in.
 
-External gates and remaining acceptance:
+The user reported successful Google sign-in in `prize24v3` on 2026-12-14 after
+adding a signing certificate fingerprint. Customer session creation and Apple
+sign-in still need recorded acceptance evidence.
 
-1. Earlier `p24-v3` deployment was blocked by Blaze; that project is no longer the
-   active target. The selected `prize24v3` now accepts deployment and its Functions
-   and Firestore rules are live. Authentication/provider setup remains pending.
-2. Hosted Auth inspection in `prize24v3` returned `CONFIGURATION_NOT_FOUND`: initialize Firebase
-   Authentication and configure real Google/Apple OAuth/provider credentials,
-   then regenerate public native/Dart options together. No credentials are invented.
-3. Intended development Owner UID and trusted operator verification are still
-   needed. No real account was granted Owner or Staff.
-4. With hosted providers/Functions ready, verify authenticated readiness, ordinary
-   Customer sign-in, trusted Owner grant, a real iOS camera scan, live revocation,
-   Customer history preservation, duplicate requests and direct rules denial.
-   Use an existing trusted development shop; full shop creation UI is Phase 3.
-5. Android native verification remains external; remote GitHub CI awaits pushing.
+Remaining acceptance:
+
+1. Confirm authenticated readiness and the Customer session, then provision the
+   verified development Owner UID through the trusted operator script.
+2. With a development shop and a second Customer account, verify a physical iOS
+   Staff QR scan, live revocation, Customer history preservation, duplicate
+   requests and direct rules denial.
+3. Verify Apple sign-in on iOS. Android native verification remains external.
 
 - Final workspace analysis has zero errors/warnings and 12 informational
   diagnostics. Archipelago DI/test-prerequisite checks pass.
@@ -234,26 +231,77 @@ Verification evidence:
 
 Remaining verification and release gates:
 
-1. Deploy the two new catalog callables/rules to the hosted development project;
-   this implementation has not deployed them or changed hosted business records.
+1. Catalog callables, indexes and updated rules were deployed during the hosted
+   cutover recorded below.
 2. With real Google/Apple Customer, verified Owner and assigned Staff accounts,
    execute the Phase 3 hosted runbook in `firebase/README.md`: create/edit/link
    hierarchy, multiple-shop visibility, threshold duplication/retry, bucket switch
    audits, stale editor/revoked Staff denial and authenticated direct rules denial.
-3. Keep all Phase 2 provider/Owner/physical camera/hosted authorization and history
-   acceptance checks open. Android native validation remains external.
+3. Complete the remaining Phase 2 acceptance checks above. Android native
+   validation remains external.
 
 Phase 3 is not marked complete until deployment and authenticated acceptance are
 recorded. No production resources, release, account grant or stock policy changed.
 
+## Firestore simplification — approved 2026-12-18
+
+The user approved the [migration plan](firestore-migration-plan.md) before Phase 4.
+The source now uses one `users/{uid}` document for profile, role and Staff shop
+assignments. A trusted administrator can change only `role` to `owner` in a
+migrated deployment. The backend checks that one active Owner exists. The catalog
+uses flat libraries, buckets and items, embedded current shop milestones,
+immutable audit snapshots and shared scoped request records.
+
+The Admin SDK migration tool provides dry-run, checked apply, a private backup
+and conflict-checked rollback. The maintenance parameter closes business callables
+during cutover. Source tests cover legacy document consolidation, preserved IDs
+and audit versions, request replay and resume after partial writes. The detailed
+hosted sequence is in the [backend runbook](../firebase/README.md#firestore-schema-migration).
+
+All 38 backend tests and the affected Flutter auth, home and host suites pass
+locally. Workspace analysis has zero errors/warnings and 12 informational
+diagnostics. The development mapping check and development iOS simulator build
+pass (Xcode 210.6 seconds). The subsequent hosted cutover is recorded below.
+
+### Hosted cutover — 2026-12-18/19
+
+- Dry run of `prize24v3` found two legacy accounts, two request records and
+  four audit records. The legacy deployment ID had surrounding whitespace;
+  the intended Owner UID and both legacy user deployment IDs were verified.
+  The migration accepts that formatting difference in the retired config only.
+- Deployed all six Node.js 22 callables in maintenance mode and the updated
+  Firestore indexes. Migrated four documents and verified a clean repeat check.
+  Private rollback backup: `/private/tmp/p24-firestore-backup-20261218.json`.
+- Deployed the `users/{uid}` rules and resumed all six callables with
+  `P24_MAINTENANCE=false`. Hosted composite queries passed. The new `users`
+  collection has one active Owner (the previously supplied UID) and one active
+  Customer. Both legacy request results were migrated. Legacy documents remain
+  available for rollback and later explicitly approved cleanup.
+- Hosted unauthenticated callable smoke checks passed for all six endpoints.
+  Authenticated readiness, actual app role routing and catalog/Staff acceptance
+  require real sign-in and camera testing. Apple sign-in remains open.
+- FlutterFire refreshed development iOS and Android public options using the
+  existing app registrations. The iOS OAuth client and reversed scheme are now
+  present. Development mapping validation passed. Hosted provider inspection
+  confirmed Google enabled and Apple provider configuration absent (HTTP 404).
+- The iOS development simulator rebuilt successfully with refreshed OAuth options
+  (Xcode 114.4 seconds); the built plist's project, Google client and URL scheme
+  match. The app launched on iPhone 17e, and the debug UI tree verified its
+  Google sign-in control. The Google sign-in flow was initiated for real Owner
+  account acceptance.
+
 ## Next milestones
 
-2. Finish hosted acceptance for identity, Owner provisioning, shop-scoped Staff QR, Customer QR and audit recording.
-3. Finish hosted acceptance for shops, reward catalogs, milestones, and bucket allocation controls.
-4. Transactional check-ins, cumulative loyalty, and pending milestone entitlements.
-5. Reward allocation, inventory, Customer rewards, and Owner handover.
-6. Followers, FCM broadcasts, Owner audit tools, and CSV.
-7. Approved lifecycle/correction/privacy workflows, white-label release automation, and operations.
+The [remaining phase schema and implementation plan](firestore-migration-plan.md#7-future-phases) is aligned with the simplified Firestore model as of 2026-12-18.
+
+| Phase | Next implementation and acceptance work |
+| --- | --- |
+| 2 | Hosted identity migration and Owner record verified. Complete authenticated app routing, Customer QR and shop-scoped Staff QR/role changes. |
+| 3 | Simplified catalog functions, indexes and rules deployed. Verify shop/catalog configuration, embedded milestones and bucket allocation switch through a real Owner and assigned Staff account. |
+| 4 | Deliver the shop scanner, bill entry, credited `checkIns`, shop-scoped `billKeys`, `shopProgress`, earned `milestoneEntitlements` and first-visit `follows`. Read current milestone terms from the shop and commit consistent visit history and audit records. |
+| 5 | Add milestone and independent gift allocation, Customer reward views and Owner handover through `allocations`, the existing entitlements and approved shop/item inventory. |
+| 6 | Extend `follows` with unfollow and FCM reconciliation through protected `installations`, `topicSync` and `broadcasts`; add Owner audit browsing and CSV on the existing audit records. |
+| 7 | Implement approved lifecycle, correction, privacy and Owner transfer workflows against the unified user and domain records. Finish white-label provisioning, release automation and operations. |
 
 Each milestone must be split into small tasks, deliver UI/backend/rules/tests together,
 and record acceptance evidence before it is marked complete. Store approval is external.

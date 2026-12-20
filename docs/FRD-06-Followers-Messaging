@@ -428,11 +428,13 @@ Sensitive customer information and device registration identifiers must not be i
 
 ## 6. Firestore Data Model
 
+The [updated phase plan](firestore-migration-plan.md#phase-6--followers-fcm-and-audit-tools) proposes flat collections with stable user, shop and installation IDs. Phase 4 creates the first follower relationship atomically with the first eligible visit. Phase 6 adds device/topic reconciliation and message delivery.
+
 ### 6.1 Follower Relationships
 
 Recommended collection:
 
-`follows/{shopId_uid}`
+`follows/{followId}`
 
 ```json
 {
@@ -456,16 +458,17 @@ When the Customer unfollows:
 }
 ```
 
-The deterministic document ID prevents duplicate follower relationships.
+The deterministic document ID derives from shop and customer UID, preventing duplicate follower relationships.
 
 Preserving the record allows the application to distinguish first-time visitors from previously unfollowed Customers.
 
 ### 6.2 Device Registrations
 
-`users/{uid}/devices/{installationId}`
+`installations/{installationId}`
 
 ```json
 {
+  "uid": "firebase_auth_uid",
   "registrationId": "fcm_registration_token",
   "registrationType": "fcm_token",
   "platform": "android",
@@ -477,6 +480,8 @@ Preserving the record allows the application to distinguish first-time visitors 
 }
 ```
 
+Use an account/installation identity that allows server-side deactivation and reconciliation during account changes. Registration identifiers and delivery metadata remain protected backend data separate from the readable basic user document.
+
 ### 6.3 Shop Topic Configuration
 
 `shops/{shopId}`
@@ -485,19 +490,22 @@ Relevant messaging fields:
 
 ```json
 {
-  "ownerUid": "owner_uid",
   "topicName": "shop_shop_001",
   "messagingEnabled": true,
   "status": "active"
 }
 ```
 
+Current Owner authority is resolved from `users`. The shop topic derives from the shop identity within the configured Firebase project.
+
 ### 6.4 Topic Synchronization Records
 
-`users/{uid}/devices/{installationId}/topicSync/{shopId}`
+`topicSync/{syncId}`
 
 ```json
 {
+  "installationId": "installation_001",
+  "shopId": "shop_001",
   "desiredSubscribed": true,
   "syncStatus": "synced",
   "lastAttemptAt": "server_timestamp",
@@ -506,11 +514,11 @@ Relevant messaging fields:
 }
 ```
 
-These records track backend synchronization attempts and must not replace the authoritative follower relationships.
+These optional durable reconciliation records use a deterministic installation/shop key. The `follows` and `installations` records determine desired delivery eligibility; sync records track attempts and retries.
 
 ### 6.5 Message Records
 
-`shops/{shopId}/messages/{messageId}`
+`broadcasts/{broadcastId}`
 
 ```json
 {
@@ -531,7 +539,7 @@ These records track backend synchronization attempts and must not replace the au
 
 | Operation | Responsibility |
 |---|---|
-| `onEligibleCheckIn` | Create first-time follower relationship after approved check-in |
+| `onEligibleCheckIn` | Create first-time follower relationship with the accepted check-in in Phase 4; reconcile installations when messaging is available |
 | `unfollowShop` | Mark relationship unfollowed and initiate unsubscription |
 | `registerDevice` | Register or update Customer device |
 | `deactivateDevice` | Deactivate a device association on logout/account switch |

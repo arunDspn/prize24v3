@@ -8,12 +8,12 @@ export interface Caller {
 }
 export type Role = "customer" | "staff" | "owner";
 export interface Access extends RecordData {
-  uid: string;
-  deploymentId: string;
   role: Role;
   status: "active";
   shopIds: string[];
-  revision: number;
+  displayName: string;
+  phone: string;
+  phoneVerified: boolean;
 }
 const hash = (value: string): string => createHash("sha256").update(value).digest("hex");
 const fail = (code: ConstructorParameters<typeof HttpsError>[0], message: string): never => {
@@ -43,22 +43,24 @@ export class IdentityService {
   constructor(readonly store: Store, readonly deploymentId: string, readonly now = () => Date.now()) {}
 
   async access(tx: Transaction, uid: string): Promise<Access> {
-    const [raw, config] = await Promise.all([tx.get(`access/${uid}`), tx.get("deployment/current")]);
-    if (!raw || raw.uid !== uid || raw.deploymentId !== this.deploymentId || raw.status !== "active" ||
+    const raw = await tx.get(`users/${uid}`);
+    if (!raw || raw.status !== "active" ||
         !["customer", "staff", "owner"].includes(raw.role) || !Array.isArray(raw.shopIds) ||
-        !Number.isSafeInteger(raw.revision) || raw.shopIds.some((s: unknown) => typeof s !== "string")) {
+        raw.shopIds.some((s: unknown) => typeof s !== "string" || !/^[A-Za-z0-9_-]{1,128}$/.test(s)) ||
+        new Set(raw.shopIds).size !== raw.shopIds.length ||
+        typeof raw.displayName !== "string" || typeof raw.phone !== "string" || typeof raw.phoneVerified !== "boolean") {
       return fail("permission-denied", "Account authorization is unavailable.");
     }
-    if (config && config.deploymentId !== this.deploymentId) fail("permission-denied", "Deployment mismatch.");
-    if ((raw.role === "owner") !== (config?.ownerUid === uid)) fail("permission-denied", "Inconsistent Owner authorization.");
-    if (raw.role === "staff") {
-      const membership = await tx.get(`memberships/${uid}`);
-      if (!raw.shopIds.length || membership?.status !== "active" || membership.uid !== uid || membership.deploymentId !== this.deploymentId ||
-          JSON.stringify(membership.shopIds) !== JSON.stringify(raw.shopIds)) {
-        fail("permission-denied", "Inconsistent Staff authorization.");
-      }
-    } else if (raw.shopIds.length) fail("permission-denied", "Inconsistent shop authorization.");
+    if ((raw.role === "staff") !== (raw.shopIds.length > 0)) fail("permission-denied", "Inconsistent shop authorization.");
+    if (raw.role === "owner") {
+      const owners = await this.activeOwners(tx);
+      if (owners.length !== 1 || owners[0].id !== uid) fail("permission-denied", "Exactly one active Owner is required.");
+    }
     return raw as Access;
+  }
+
+  private activeOwners(tx: Transaction): Promise<RecordData[]> {
+    return tx.list("users", 2, { role: "owner", status: "active" });
   }
 
   private owner(access: Access): void {
@@ -67,7 +69,7 @@ export class IdentityService {
 
   private async validateShops(tx: Transaction, shopIds: string[]): Promise<void> {
     const records = await Promise.all(shopIds.map((shopId) => tx.get(`shops/${shopId}`)));
-    if (records.some((shop) => !shop || shop.deploymentId !== this.deploymentId || shop.status === "archived")) {
+    if (records.some((shop) => !shop || shop.status === "archived")) {
       fail("failed-precondition", "Select existing shops in this deployment.");
     }
   }
@@ -82,35 +84,25 @@ export class IdentityService {
 
   async session(caller: Caller): Promise<RecordData> {
     return this.store.run(async (tx) => {
-      const [existing, profile, config] = await Promise.all([
-        tx.get(`access/${caller.uid}`), tx.get(`profiles/${caller.uid}`), tx.get("deployment/current"),
-      ]);
+      const existing = await tx.get(`users/${caller.uid}`);
+      let user: Access;
       if (!existing) {
-        if (profile || config?.ownerUid === caller.uid || (config && config.deploymentId !== this.deploymentId)) {
-          fail("permission-denied", "Account requires administrative review.");
-        }
         if (!["google.com", "apple.com"].includes(caller.token.firebase?.sign_in_provider ?? "")) {
           fail("permission-denied", "Use Google or Apple to sign in.");
         }
-        const access: Access = { uid: caller.uid, deploymentId: this.deploymentId, role: "customer", status: "active", shopIds: [], revision: 1 };
-        const createdProfile = { uid: caller.uid, deploymentId: this.deploymentId,
+        user = { role: "customer", status: "active", shopIds: [],
           displayName: (caller.token.name ?? "").slice(0, 100), phone: "", phoneVerified: false, createdAt: this.now() };
-        tx.create(`access/${caller.uid}`, access);
-        tx.create(`profiles/${caller.uid}`, createdProfile);
+        tx.create(`users/${caller.uid}`, user);
         this.event(tx, caller.uid, "customer", "CUSTOMER_REGISTERED", randomUUID(), { affectedUid: caller.uid });
-        return { ...access, profile: createdProfile };
-      }
-      const access = await this.access(tx, caller.uid);
-      if (access.role === "customer" && (!profile || profile.uid !== caller.uid || profile.deploymentId !== this.deploymentId)) {
-        fail("permission-denied", "Customer profile is unavailable.");
-      }
-      return { ...access, profile: access.role === "customer" ? profile ?? {} : null };
+      } else user = await this.access(tx, caller.uid);
+      return { uid: caller.uid, deploymentId: this.deploymentId, role: user.role, status: user.status, shopIds: user.shopIds,
+        profile: user.role === "customer" ? { displayName: user.displayName, phone: user.phone, phoneVerified: user.phoneVerified } : null };
     });
   }
 
   async execute(caller: Caller, operation: string, data: RecordData): Promise<RecordData> {
     const requestId = id(data.requestId);
-    const requestPath = `requests/${hash(`${caller.uid}:${requestId}`)}`;
+    const requestPath = `requests/identity-${hash(`${caller.uid}:${requestId}`)}`;
     const fingerprint = hash(JSON.stringify({ operation, fields: Object.keys(data).sort().map((key) => [key, data[key]]) }));
     const result = await this.store.run(async (tx) => {
       let access: Access | undefined;
@@ -123,12 +115,12 @@ export class IdentityService {
         }
         const previous = await tx.get(requestPath);
         if (previous) {
-          if (previous.fingerprint !== fingerprint) fail("already-exists", "Request identifier was used for another operation.");
-          return previous.result;
+          if (previous.uid !== caller.uid || previous.fingerprint !== fingerprint) fail("already-exists", "Request identifier was used for another operation.");
+          return { value: previous.result };
         }
         const output = await this.apply(tx, caller, access, operation, data, requestId);
         const result = { value: output };
-        tx.create(requestPath, { deploymentId: this.deploymentId, uid: caller.uid, fingerprint, result, timestamp: this.now() });
+        tx.create(requestPath, { uid: caller.uid, scope: "identity", fingerprint, result: output, timestamp: this.now() });
         return result;
       } catch (error) {
         if (!(error instanceof HttpsError)) throw error;
@@ -150,9 +142,7 @@ export class IdentityService {
         if (access.role !== "customer") fail("permission-denied", "Customer permission is required.");
         const phone = typeof data.phone === "string" ? data.phone.trim() : fail("invalid-argument", "Invalid phone.");
         if (phone && !/^\+?[0-9 ()-]{5,25}$/.test(phone)) fail("invalid-argument", "Invalid phone.");
-        const profile = await tx.get(`profiles/${caller.uid}`);
-        if (!profile || profile.uid !== caller.uid || profile.deploymentId !== this.deploymentId) fail("permission-denied", "Profile unavailable.");
-        tx.set(`profiles/${caller.uid}`, { ...profile, phone, phoneVerified: false, updatedAt: this.now() });
+        tx.set(`users/${caller.uid}`, { ...access, phone, phoneVerified: false, updatedAt: this.now() });
         this.event(tx, caller.uid, access.role, "CUSTOMER_PROFILE_UPDATED", requestId, { affectedUid: caller.uid, changedFields: ["phone"] });
         return { updated: true };
       }
@@ -165,18 +155,12 @@ export class IdentityService {
         const shopId = id(data.shopId);
         if (uid === caller.uid) fail("failed-precondition", "Owner cannot become Staff.");
         const target = await this.access(tx, uid);
-        const [profile, membership] = await Promise.all([
-          tx.get(`profiles/${uid}`), tx.get(`memberships/${uid}`),
-        ]);
         await this.validateShops(tx, [shopId]);
-        if (!profile || profile.uid !== uid || profile.deploymentId !== this.deploymentId) fail("failed-precondition", "Customer must sign in first.");
         if (target.role === "staff" && target.shopIds.includes(shopId)) return { uid, role: "staff", shopIds: target.shopIds, alreadyAssigned: true };
         if (target.role !== "customer") fail("failed-precondition", "Use Staff management to change existing Staff assignments.");
-        tx.set(`access/${uid}`, { ...target, role: "staff", shopIds: [shopId], revision: target.revision + 1 });
-        tx.set(`memberships/${uid}`, { uid, deploymentId: this.deploymentId, status: "active", shopIds: [shopId],
-          periodId: requestId, addedBy: caller.uid, addedAt: this.now(), previousPeriodId: membership?.periodId ?? null });
+        tx.set(`users/${uid}`, { ...target, role: "staff", shopIds: [shopId], lastStaffPeriodId: requestId, updatedAt: this.now() });
         this.event(tx, caller.uid, access.role, "STAFF_ADDED_BY_QR", requestId,
-          { affectedUid: uid, shopId, previousRole: "customer", newRole: "staff" });
+          { affectedUid: uid, shopId, previousRole: "customer", newRole: "staff", periodId: requestId, previousPeriodId: target.lastStaffPeriodId ?? null });
         this.event(tx, caller.uid, access.role, "STAFF_SHOP_ASSIGNED", requestId, { affectedUid: uid, shopId });
         this.event(tx, caller.uid, access.role, "USER_ROLE_CHANGED", requestId,
           { affectedUid: uid, previousRole: "customer", newRole: "staff" });
@@ -189,14 +173,12 @@ export class IdentityService {
         if (uid.includes("/")) fail("invalid-argument", "Invalid UID.");
         const shopIds = shops(data.shopIds);
         const target = await this.access(tx, uid);
-        const membership = await tx.get(`memberships/${uid}`);
-        if (target.role !== "staff" || !membership) fail("failed-precondition", "Select active Staff.");
+        if (target.role !== "staff") fail("failed-precondition", "Select active Staff.");
         await this.validateShops(tx, shopIds);
         const role: Role = shopIds.length ? "staff" : "customer";
-        tx.set(`access/${uid}`, { ...target, shopIds, role, revision: target.revision + 1 });
-        tx.set(`memberships/${uid}`, { ...membership, shopIds, status: shopIds.length ? "active" : "removed", updatedAt: this.now(), updatedBy: caller.uid });
+        tx.set(`users/${uid}`, { ...target, shopIds, role, updatedAt: this.now() });
         this.event(tx, caller.uid, access.role, shopIds.length ? "STAFF_ASSIGNMENTS_CHANGED" : "STAFF_REMOVED", requestId,
-          { affectedUid: uid, previousShopIds: target.shopIds, shopIds, previousRole: target.role, newRole: role });
+          { affectedUid: uid, previousShopIds: target.shopIds, shopIds, previousRole: target.role, newRole: role, periodId: target.lastStaffPeriodId ?? null });
         if (role !== target.role) this.event(tx, caller.uid, access.role, "USER_ROLE_CHANGED", requestId,
           { affectedUid: uid, previousRole: target.role, newRole: role });
         return { uid, role, shopIds };
@@ -209,16 +191,17 @@ export class IdentityService {
     text(uid, "UID"); text(operator, "operator"); text(reason, "reason", 500); id(requestId);
     if (uid.includes("/")) fail("invalid-argument", "Invalid UID.");
     return this.store.run(async (tx) => {
-      const [config, raw] = await Promise.all([tx.get("deployment/current"), tx.get(`access/${uid}`)]);
-      if (config?.ownerUid) {
-        if (config.ownerUid === uid && config.deploymentId === this.deploymentId && raw?.role === "owner" && raw.status === "active") return { uid, role: "owner" };
+      const owners = await this.activeOwners(tx);
+      if (owners.length) {
+        if (owners.length === 1 && owners[0].id === uid) {
+          await this.access(tx, uid);
+          return { uid, role: "owner" };
+        }
         return fail("already-exists", "Owner is already provisioned. Transfer requires an approved recovery procedure.");
       }
-      if (config && config.deploymentId !== this.deploymentId) fail("permission-denied", "Deployment mismatch.");
-      if (!raw || raw.deploymentId !== this.deploymentId || raw.role !== "customer" || raw.status !== "active") fail("failed-precondition", "Owner must first sign in as an active Customer.");
-      await this.access(tx, uid);
-      tx.set("deployment/current", { deploymentId: this.deploymentId, ownerUid: uid, provisionedAt: this.now() });
-      tx.set(`access/${uid}`, { ...raw, role: "owner", shopIds: [], revision: raw!.revision + 1 });
+      const raw = await this.access(tx, uid);
+      if (raw.role !== "customer") fail("failed-precondition", "Owner must first sign in as an active Customer.");
+      tx.set(`users/${uid}`, { ...raw, role: "owner", updatedAt: this.now() });
       this.event(tx, operator, "trusted-operator", "OWNER_ROLE_PROVISIONED", requestId,
         { affectedUid: uid, previousRole: "customer", newRole: "owner", reason });
       this.event(tx, operator, "trusted-operator", "USER_ROLE_CHANGED", requestId,

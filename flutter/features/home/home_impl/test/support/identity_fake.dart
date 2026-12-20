@@ -47,14 +47,9 @@ class IdentityFake implements IdentityService {
   Future<void> dispose() => controller.close();
 }
 
-const ownerSession = IdentitySession(
-  uid: 'owner',
-  role: IdentityRole.owner,
-  revision: 1,
-);
+const ownerSession = IdentitySession(uid: 'owner', role: IdentityRole.owner);
 const customerSession = IdentitySession(
   uid: 'customer-uid-exact',
   role: IdentityRole.customer,
-  revision: 1,
   displayName: 'Customer',
 );

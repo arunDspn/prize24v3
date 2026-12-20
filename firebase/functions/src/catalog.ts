@@ -35,7 +35,7 @@ export class CatalogService {
 
   private async record(tx: Transaction, path: string): Promise<RecordData> {
     const value = await tx.get(path);
-    if (!value || value.deploymentId !== this.deploymentId) fail("not-found", "Configuration record unavailable.");
+    if (!value) fail("not-found", "Configuration record unavailable.");
     return value;
   }
 
@@ -57,7 +57,7 @@ export class CatalogService {
 
   async execute(caller: Caller, operation: string, data: RecordData): Promise<RecordData> {
     const requestId = id(data.requestId);
-    const requestPath = `catalogRequests/${hash(`${caller.uid}:${requestId}`)}`;
+    const requestPath = `requests/catalog-${hash(`${caller.uid}:${requestId}`)}`;
     const fingerprint = hash(JSON.stringify({ operation, fields: Object.keys(data).sort().map((key) => [key, data[key]]) }));
     // Stable across Firestore transaction retries; no user supplied IDs on creation.
     const newId = randomUUID();
@@ -68,13 +68,13 @@ export class CatalogService {
         this.owner(access); // Also enforced before reconciling an old request.
         const previous = await tx.get(requestPath);
         if (previous) {
-          if (previous.deploymentId !== this.deploymentId || previous.fingerprint !== fingerprint) {
+          if (previous.uid !== caller.uid || previous.fingerprint !== fingerprint) {
             fail("already-exists", "Request identifier already used.");
           }
           return { value: previous.result };
         }
         const result = await this.apply(tx, caller, operation, data, requestId, newId);
-        tx.create(requestPath, { uid: caller.uid, deploymentId: this.deploymentId, fingerprint, result, timestamp: this.now() });
+        tx.create(requestPath, { uid: caller.uid, scope: "catalog", fingerprint, result, timestamp: this.now() });
         return { value: result };
       } catch (error) {
         if (!(error instanceof HttpsError)) throw error;
@@ -88,7 +88,7 @@ export class CatalogService {
   }
 
   private async apply(tx: Transaction, caller: Caller, operation: string, data: RecordData, requestId: string, newId: string): Promise<RecordData> {
-    const created = { deploymentId: this.deploymentId, createdBy: caller.uid, createdAt: this.now() };
+    const created = { createdBy: caller.uid, createdAt: this.now() };
     const updated = { updatedBy: caller.uid, updatedAt: this.now() };
     if (operation === "createShop" || operation === "updateShop") {
       const editing = operation === "updateShop";
@@ -96,7 +96,7 @@ export class CatalogService {
       const shopId = editing ? id(data.shopId) : newId;
       const before = editing ? await this.record(tx, `shops/${shopId}`) : undefined;
       this.revision(before, data.revision);
-      const value = { ...(before ?? { ...created, status: "active", giftLibraryId: null }), ...updated,
+      const value = { ...(before ?? { ...created, status: "active", giftLibraryId: null, milestones: [] }), ...updated,
         name: name(data.name), timezone: SHOP_TIMEZONE, currency: SHOP_CURRENCY, revision: (before?.revision ?? 0) + 1 };
       tx.set(`shops/${shopId}`, value);
       this.event(tx, caller, "owner", editing ? "SHOP_UPDATED" : "SHOP_CREATED", requestId,
@@ -122,26 +122,22 @@ export class CatalogService {
       const editing = operation === "updateMilestone";
       fields(data, ["requestId", "shopId", "visits", ...(editing ? ["id", "revision"] : [])]);
       const shopId = id(data.shopId);
-      await this.record(tx, `shops/${shopId}`);
+      const shop = await this.record(tx, `shops/${shopId}`);
       if (!Number.isSafeInteger(data.visits) || data.visits < 1) fail("invalid-argument", "Visits must be a positive whole number.");
       const milestoneId = editing ? id(data.id) : newId;
-      const path = `shops/${shopId}/milestones/${milestoneId}`;
-      const before = editing ? await this.record(tx, path) : undefined;
+      const milestones: RecordData[] = shop.milestones ?? [];
+      const before = editing ? milestones.find(milestone => milestone.id === milestoneId) : undefined;
+      if (editing && !before) fail("not-found", "Configuration record unavailable.");
       this.revision(before, data.revision);
-      const guardPath = `shops/${shopId}/milestoneThresholds/visits-${data.visits}`;
-      const guard = await tx.get(guardPath);
-      if (guard?.active && guard.milestoneId !== milestoneId) fail("already-exists", "This visit threshold is already configured.");
-      const value = { ...(before ?? created), ...updated, shopId, visits: data.visits,
-        adjustmentPolicy: "nextEligibleVisit", effectiveAt: this.now(), revision: (before?.revision ?? 0) + 1 };
-      if (editing) tx.set(path, value); else tx.create(path, value);
-      tx.set(guardPath, { deploymentId: this.deploymentId, milestoneId, active: true });
-      if (before && before.visits !== data.visits) {
-        tx.set(`shops/${shopId}/milestoneThresholds/visits-${before.visits}`, { deploymentId: this.deploymentId, milestoneId, active: false });
+      if (milestones.some(milestone => milestone.visits === data.visits && milestone.id !== milestoneId)) {
+        fail("already-exists", "This visit threshold is already configured.");
       }
-      tx.create(`${path}/versions/${value.revision}`, value);
+      const value = { ...(before ?? created), ...updated, id: milestoneId, shopId, visits: data.visits,
+        adjustmentPolicy: "nextEligibleVisit", effectiveAt: this.now(), revision: (before?.revision ?? 0) + 1 };
+      tx.set(`shops/${shopId}`, { ...shop, milestones: [...milestones.filter(milestone => milestone.id !== milestoneId), value] });
       this.event(tx, caller, "owner", editing ? "SHOP_MILESTONE_UPDATED" : "SHOP_MILESTONE_CREATED", requestId,
-        { shopId, milestoneId, previousVisits: before?.visits ?? null, visits: data.visits, revision: value.revision });
-      return { id: milestoneId, ...value };
+        { shopId, milestoneId, previousVisits: before?.visits ?? null, visits: data.visits, revision: value.revision, version: value });
+      return value;
     }
     const kinds: Record<string, Section> = {
       createLibrary: "libraries", updateLibrary: "libraries", createBucket: "buckets", updateBucket: "buckets", createItem: "items", updateItem: "items",
@@ -156,11 +152,14 @@ export class CatalogService {
     const recordId = editing ? id(data.id) : newId;
     const libraryId = isBucket || isItem ? id(data.libraryId) : undefined;
     const bucketId = isItem ? id(data.bucketId) : undefined;
-    const collection = this.collection(section, libraryId, bucketId);
+    const collection = section;
     const before = editing ? await this.record(tx, `${collection}/${recordId}`) : undefined;
+    if (before && ((isBucket || isItem) && before.libraryId !== libraryId || isItem && before.bucketId !== bucketId)) {
+      fail("not-found", "Configuration record unavailable.");
+    }
     this.revision(before, data.revision);
     if (libraryId) await this.record(tx, `libraries/${libraryId}`);
-    if (bucketId) await this.record(tx, `libraries/${libraryId}/buckets/${bucketId}`);
+    if (bucketId) await this.bucket(tx, libraryId!, bucketId);
     const enabled = isBucket ? (data.independentAllocationEnabled === undefined && !editing ? false : bool(data.independentAllocationEnabled)) : undefined;
     const value = { ...(before ?? created), ...updated, name: name(data.name), active: bool(data.active),
       ...(libraryId ? { libraryId } : {}), ...(bucketId ? { bucketId } : {}),
@@ -181,14 +180,10 @@ export class CatalogService {
     }
   }
 
-  private collection(section: Section, libraryId?: string, bucketId?: string, shopId?: string): string {
-    switch (section) {
-      case "shops": return "shops";
-      case "libraries": return "libraries";
-      case "buckets": return `libraries/${id(libraryId)}/buckets`;
-      case "items": return `libraries/${id(libraryId)}/buckets/${id(bucketId)}/items`;
-      case "milestones": return `shops/${id(shopId)}/milestones`;
-    }
+  private async bucket(tx: Transaction, libraryId: string, bucketId: string): Promise<RecordData> {
+    const bucket = await this.record(tx, `buckets/${bucketId}`);
+    if (bucket.libraryId !== libraryId) fail("not-found", "Configuration record unavailable.");
+    return bucket;
   }
 
   private async authorizePage(tx: Transaction, caller: Caller, section: Section, libraryId?: string, bucketId?: string, shopId?: string): Promise<Access> {
@@ -202,7 +197,7 @@ export class CatalogService {
       }
     } else if (shopId) await this.shop(tx, access, shopId);
     if (libraryId) await this.record(tx, `libraries/${libraryId}`);
-    if (bucketId) await this.record(tx, `libraries/${id(libraryId)}/buckets/${bucketId}`);
+    if (bucketId) await this.bucket(tx, id(libraryId), bucketId);
     return access;
   }
 
@@ -215,26 +210,41 @@ export class CatalogService {
     const shopId = data.shopId === undefined ? undefined : id(data.shopId);
     const cursor = data.cursor === undefined ? undefined : id(data.cursor);
     if (section === "milestones" && !shopId) fail("invalid-argument", "Select a shop.");
+    if ((section === "buckets" || section === "items") && !libraryId || section === "items" && !bucketId) {
+      fail("invalid-argument", "Select the parent library or bucket.");
+    }
+    if (section === "milestones") {
+      return this.store.run(async tx => {
+        const access = await this.authorizePage(tx, caller, section, libraryId, bucketId, shopId);
+        const shop = await this.record(tx, `shops/${shopId}`);
+        const milestones: RecordData[] = shop.milestones ?? [];
+        const records = milestones.filter(m => !cursor || m.id > cursor)
+          .sort((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0).slice(0, 50);
+        return { items: access.role === "owner" ? records : records.map(m => ({ id: m.id, visits: m.visits })),
+          nextCursor: records.length === 50 ? records.at(-1)!.id : null };
+      });
+    }
     if ((section === "shops" && shopId) || (section === "libraries" && libraryId)) {
       return this.store.run(async (tx) => {
         const access = await this.authorizePage(tx, caller, section, libraryId, bucketId, shopId);
         const recordId = section === "shops" ? shopId! : libraryId!;
         const value = await this.record(tx, `${section}/${recordId}`);
         return { items: [{ id: recordId, ...(access.role === "owner" ? value :
-          { name: value.name, active: value.active, giftLibraryId: value.giftLibraryId ?? null }) }], nextCursor: null };
+          { name: value.name, ...(section === "shops" ? { status: value.status, giftLibraryId: value.giftLibraryId ?? null } : { active: value.active }) }) }], nextCursor: null };
       });
     }
-    const collection = this.collection(section, libraryId, bucketId, shopId);
+    const filters: Record<string, string> = {};
+    if (section === "buckets" || section === "items") filters.libraryId = libraryId!;
+    if (section === "items") filters.bucketId = bucketId!;
     await this.store.run((tx) => this.authorizePage(tx, caller, section, libraryId, bucketId, shopId));
-    const records = await this.store.list(collection, 50, cursor);
+    const records = await this.store.list(section, 50, cursor, filters);
     // Close the revocation/disconnection window while the paged query was in flight.
     const access = await this.store.run((tx) => this.authorizePage(tx, caller, section, libraryId, bucketId, shopId));
-    let items = records.filter((r) => r.deploymentId === this.deploymentId);
+    let items = records;
     if (access.role === "staff") {
       if (section === "libraries") items = items.filter((r) => r.id === libraryId);
       items = items.map((r) => ({ id: r.id, name: r.name, active: r.active,
-        ...(section === "buckets" ? { independentAllocationEnabled: r.independentAllocationEnabled === true } : {}),
-        ...(section === "milestones" ? { visits: r.visits } : {}) }));
+        ...(section === "buckets" ? { independentAllocationEnabled: r.independentAllocationEnabled === true } : {}) }));
     }
     return { items, nextCursor: records.length === 50 ? records.at(-1)!.id : null };
   }

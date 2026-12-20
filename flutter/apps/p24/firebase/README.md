@@ -18,6 +18,10 @@ skip an invalid deployment.
 
 ## Google
 
+Development Google OAuth is configured in the refreshed iOS and Android public
+service files and Dart options as of 2026-12-19. The actual iOS sign-in flow and
+role routing still need acceptance with the migrated accounts.
+
 1. Initialize Firebase Authentication in the `prize24v3` console and enable Google
    using the intended project support identity. No production project is configured.
 2. Register Android signing SHA fingerprints for the development and eventual

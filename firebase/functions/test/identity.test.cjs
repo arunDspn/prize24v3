@@ -3,34 +3,7 @@ const assert = require('node:assert/strict');
 const { IdentityService } = require('../lib/identity');
 
 // Serialized, rollback-capable transaction test double; no Firebase emulator.
-class MemoryStore {
-  data = new Map();
-  queue = Promise.resolve();
-  failAudit = false;
-  run(work) {
-    const result = this.queue.then(async () => {
-      const draft = structuredClone(this.data);
-      let writing = false;
-      const result = await work({
-        get: async path => {
-          assert.equal(writing, false, 'Firestore reads must precede writes');
-          return structuredClone(draft.get(path));
-        },
-        set: (path, value) => { writing = true; draft.set(path, structuredClone(value)); },
-        create: (path, value) => {
-          writing = true;
-          if (this.failAudit && path.startsWith('audit/')) throw new Error('audit unavailable');
-          assert.equal(draft.has(path), false, `duplicate creation ${path}`);
-          draft.set(path, structuredClone(value));
-        },
-      });
-      this.data = draft;
-      return result;
-    });
-    this.queue = result.catch(() => {});
-    return result;
-  }
-}
+const { MemoryStore } = require('./memory-store.cjs');
 const caller = uid => ({ uid, token: { firebase: { sign_in_provider: 'google.com' }, name: uid } });
 async function setup() {
   const store = new MemoryStore();
@@ -50,7 +23,7 @@ test('Google/Apple registration is Customer, never public Owner; returning profi
   const service = new IdentityService(store, 'p24-development');
   const first = await service.session(caller('new'));
   assert.equal(first.role, 'customer');
-  const profile = structuredClone(store.data.get('profiles/new'));
+  const profile = first.profile;
   assert.deepEqual((await service.session(caller('new'))).profile, profile);
   assert.equal(audits(store).length, 1);
   await assert.rejects(service.session({ uid: 'password-user', token: { firebase: { sign_in_provider: 'password' } } }), { code: 'permission-denied' });
@@ -60,14 +33,14 @@ test('Google/Apple registration is Customer, never public Owner; returning profi
 
 test('Owner QR scan atomically adds Staff to selected shop, preserves all Customer data, and hides profile', async () => {
   const { service, store } = await setup();
-  const profile = structuredClone(store.data.get('profiles/customer'));
+  const profile = (await service.session(caller('customer'))).profile;
   store.data.set('visits/customer', { count: 7 });
   await add(service);
   const session = await service.session(caller('customer'));
   assert.equal(session.role, 'staff');
   assert.equal(session.profile, null);
   assert.deepEqual(session.shopIds, ['shop-a']);
-  assert.deepEqual(store.data.get('profiles/customer'), profile);
+  assert.deepEqual(Object.fromEntries(Object.keys(profile).map(key => [key, store.data.get('users/customer')[key]])), profile);
   assert.deepEqual(store.data.get('visits/customer'), { count: 7 });
   const events = audits(store).filter(e => e.requestId === 'scan-1');
   assert.deepEqual(events.map(e => e.event).sort(), ['STAFF_ADDED_BY_QR', 'STAFF_SHOP_ASSIGNED', 'USER_ROLE_CHANGED']);
@@ -80,23 +53,23 @@ test('same request retry and repeated camera frames do not duplicate Staff or su
   assert.deepEqual(results[0], results[1]);
   await add(service, 'frame-2');
   assert.equal(audits(store).filter(e => e.event === 'STAFF_ADDED_BY_QR').length, 1);
-  assert.equal(store.data.get('access/customer').revision, 2);
+  assert.equal(store.data.get('users/customer').lastStaffPeriodId, 'scan-1');
   await assert.rejects(add(service, 'scan-1', 'customer', 'shop-b'), { code: 'already-exists' });
 });
 
-test('rejects unregistered UID, foreign shop/deployment, inactive target, Owner and forged fields', async () => {
+test('rejects unregistered UID, unknown or archived shop, inactive target, Owner and forged fields', async () => {
   const { service, store } = await setup();
   await assert.rejects(add(service, 'unknown', 'unknown'), { code: 'permission-denied' });
   await assert.rejects(add(service, 'owner-scan', 'owner'), { code: 'failed-precondition' });
-  store.data.set('shops/foreign', { deploymentId: 'other' });
+  store.data.set('shops/foreign', { status: 'archived' });
   await assert.rejects(add(service, 'foreign-shop', 'customer', 'foreign'), { code: 'failed-precondition' });
-  store.data.get('access/customer').status = 'suspended';
+  store.data.get('users/customer').status = 'suspended';
   await assert.rejects(add(service, 'suspended'), { code: 'permission-denied' });
-  store.data.get('access/customer').status = 'active';
-  store.data.get('access/customer').deploymentId = 'other';
-  await assert.rejects(add(service, 'foreign-user'), { code: 'permission-denied' });
+  store.data.get('users/customer').status = 'active';
+  store.data.get('users/customer').shopIds = ['shop-b'];
+  await assert.rejects(add(service, 'invalid-assignment'), { code: 'permission-denied' });
   await assert.rejects(service.execute(caller('owner'), 'addStaffByQr', { requestId: 'forged', customerUid: 'customer', shopId: 'shop-a', role: 'owner' }), { code: 'invalid-argument' });
-  assert.equal(store.data.get('access/customer').role, 'customer');
+  assert.equal(store.data.get('users/customer').role, 'customer');
 });
 
 test('Customers and Staff cannot promote users; stale Owner authority is rejected', async () => {
@@ -105,13 +78,13 @@ test('Customers and Staff cannot promote users; stale Owner authority is rejecte
   await add(service);
   await service.session(caller('second'));
   await assert.rejects(add(service, 'staff-promote', 'second', 'shop-a', 'customer'), { code: 'permission-denied' });
-  store.data.get('deployment/current').ownerUid = 'replacement';
+  store.data.get('users/owner').role = 'customer';
   await assert.rejects(add(service, 'stale-owner', 'second'), { code: 'permission-denied' });
 });
 
 test('partial unassignment keeps Staff; final removal restores same Customer and history; retry cannot re-promote', async () => {
   const { service, store } = await setup();
-  const profile = structuredClone(store.data.get('profiles/customer'));
+  const profile = (await service.session(caller('customer'))).profile;
   await add(service);
   const change = (requestId, shopIds) => service.execute(caller('owner'), 'setStaffShops', { requestId, uid: 'customer', shopIds });
   await change('assign', ['shop-a', 'shop-b']);
@@ -121,17 +94,17 @@ test('partial unassignment keeps Staff; final removal restores same Customer and
   assert.deepEqual((await service.session(caller('customer'))).profile, profile);
   assert.equal((await service.session(caller('customer'))).role, 'customer');
   await add(service); // reconciliation of original scan has no new effect
-  assert.equal(store.data.get('access/customer').role, 'customer');
+  assert.equal(store.data.get('users/customer').role, 'customer');
   await add(service, 'rehire');
-  assert.equal(store.data.get('memberships/customer').previousPeriodId, 'scan-1');
+  assert.equal(audits(store).find(e => e.requestId === 'rehire' && e.event === 'STAFF_ADDED_BY_QR').previousPeriodId, 'scan-1');
 });
 
 test('audit storage failure rolls back Staff mutation and idempotency record', async () => {
   const { service, store } = await setup();
   store.failAudit = true;
   await assert.rejects(add(service), /audit unavailable/);
-  assert.equal(store.data.get('access/customer').role, 'customer');
-  assert.equal(store.data.has('memberships/customer'), false);
+  assert.equal(store.data.get('users/customer').role, 'customer');
+  assert.equal(store.data.get('users/customer').lastStaffPeriodId, undefined);
   assert.equal([...store.data.keys()].some(k => k.startsWith('requests/')), false);
 });
 
@@ -147,18 +120,18 @@ test('concurrent trusted provisioning produces exactly one Owner and refuses pub
 test('Customer profile mutation cannot change role, subject, or history; Staff is denied', async () => {
   const { service, store } = await setup();
   await service.execute(caller('customer'), 'updateProfile', { requestId: 'phone', phone: '+91 9876543210' });
-  assert.equal(store.data.get('profiles/customer').phoneVerified, false);
+  assert.equal(store.data.get('users/customer').phoneVerified, false);
   await assert.rejects(service.execute(caller('customer'), 'updateProfile', { requestId: 'escalate', phone: '', role: 'owner' }), { code: 'invalid-argument' });
   await add(service);
   await assert.rejects(service.execute(caller('customer'), 'updateProfile', { requestId: 'staff-phone', phone: '' }), { code: 'permission-denied' });
 });
 
-test('inconsistent Customer profile fails closed on session and QR promotion', async () => {
+test('malformed user profile fails closed on session and QR promotion', async () => {
   const { service, store } = await setup();
-  store.data.get('profiles/customer').uid = 'other';
+  delete store.data.get('users/customer').displayName;
   await assert.rejects(service.session(caller('customer')), { code: 'permission-denied' });
-  await assert.rejects(add(service), { code: 'failed-precondition' });
-  assert.equal(store.data.get('access/customer').role, 'customer');
+  await assert.rejects(add(service), { code: 'permission-denied' });
+  assert.equal(store.data.get('users/customer').role, 'customer');
 });
 
 test('request reconciliation is stable across JSON object field order', async () => {
@@ -171,8 +144,19 @@ test('request reconciliation is stable across JSON object field order', async ()
 test('replaying a completed Owner request still checks the caller current role', async () => {
   const { service, store } = await setup();
   await add(service);
-  store.data.get('deployment/current').ownerUid = 'replacement';
-  store.data.get('access/owner').role = 'customer';
+  store.data.get('users/owner').role = 'customer';
   await assert.rejects(add(service), { code: 'permission-denied' });
   assert.equal(audits(store).filter(e => e.event === 'STAFF_ADDED_BY_QR').length, 1);
+});
+
+test('a console role edit alone selects Owner and multiple active Owners fail closed', async () => {
+  const store = new MemoryStore();
+  const service = new IdentityService(store, 'p24-development');
+  for (const uid of ['a', 'b']) await service.session(caller(uid));
+  store.data.get('users/a').role = 'owner';
+  assert.equal((await service.session(caller('a'))).role, 'owner');
+  store.data.get('users/b').role = 'owner';
+  for (const uid of ['a', 'b']) await assert.rejects(service.session(caller(uid)), { code: 'permission-denied' });
+  store.data.get('users/b').role = 'customer';
+  assert.equal((await service.session(caller('a'))).role, 'owner');
 });

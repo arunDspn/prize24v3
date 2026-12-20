@@ -39,12 +39,11 @@ void main() {
   late StreamController<DocumentSnapshot<Map<String, dynamic>>> snapshots;
   late StreamController<User?> users;
   late FirebaseIdentityService service;
-  Map<String, dynamic> response(String role, int revision) => {
+  Map<String, dynamic> response(String role) => {
     'uid': 'uid',
     'deploymentId': 'p24-development',
     'status': 'active',
     'role': role,
-    'revision': revision,
     'shopIds': role == 'staff' ? <String>['shop-a'] : <String>[],
     'profile': role == 'customer'
         ? {'displayName': 'Existing Customer', 'phone': ''}
@@ -56,13 +55,19 @@ void main() {
     return value;
   }
 
-  void snapshot(int revision, {bool cached = false}) {
+  void snapshot(String role, {bool cached = false}) {
     final value = _Snapshot();
     final metadata = _Metadata();
     when(() => value.exists).thenReturn(true);
     when(() => value.metadata).thenReturn(metadata);
     when(() => metadata.isFromCache).thenReturn(cached);
-    when(value.data).thenReturn({'revision': revision, 'status': 'active'});
+    when(value.data).thenReturn({
+      'status': 'active',
+      'role': role,
+      'shopIds': role == 'staff' ? <String>['shop-a'] : <String>[],
+      'displayName': 'Existing Customer',
+      'phone': '',
+    });
     snapshots.add(value);
   }
 
@@ -80,8 +85,8 @@ void main() {
     when(() => auth.authStateChanges()).thenAnswer((_) => users.stream);
     when(() => functions.httpsCallable('identitySession')).thenReturn(callable);
     when(() => callable.call<Object?>())
-        .thenAnswer((_) async => result(response('customer', 1)));
-    when(() => firestore.doc('access/uid')).thenReturn(doc);
+        .thenAnswer((_) async => result(response('customer')));
+    when(() => firestore.doc('users/uid')).thenReturn(doc);
     when(() => doc.snapshots(includeMetadataChanges: true))
         .thenAnswer((_) => snapshots.stream);
     service = FirebaseIdentityService(
@@ -101,9 +106,9 @@ void main() {
     () async {
       expect(await service.restore(), isTrue);
       expect(service.current?.role, IdentityRole.customer);
-      snapshot(1, cached: true);
+      snapshot('customer', cached: true);
       expect(service.current, isNull);
-      snapshot(1);
+      snapshot('customer');
       await Future<void>.delayed(Duration.zero);
       expect(service.current?.uid, 'uid');
     },
@@ -113,18 +118,28 @@ void main() {
     await service.restore();
     final pending = Completer<HttpsCallableResult<Object?>>();
     when(() => callable.call<Object?>()).thenAnswer((_) => pending.future);
-    snapshot(2);
+    snapshot('staff');
     expect(service.current, isNull);
-    pending.complete(result(response('staff', 2)));
+    pending.complete(result(response('staff')));
     await Future<void>.delayed(Duration.zero);
     expect(service.current?.role, IdentityRole.staff);
     expect(service.current?.displayName, isEmpty);
     when(() => callable.call<Object?>())
-        .thenAnswer((_) async => result(response('customer', 3)));
-    snapshot(3);
+        .thenAnswer((_) async => result(response('customer')));
+    snapshot('customer');
     await Future<void>.delayed(Duration.zero);
     expect(service.current?.uid, 'uid');
     expect(service.current?.displayName, 'Existing Customer');
+  });
+
+  test('editing role alone resolves Owner without a revision bump', () async {
+    await service.restore();
+    when(() => callable.call<Object?>())
+        .thenAnswer((_) async => result(response('owner')));
+    snapshot('owner');
+    expect(service.current, isNull);
+    await Future<void>.delayed(Duration.zero);
+    expect(service.current?.role, IdentityRole.owner);
   });
 
   test('sign-out during role resolution discards the late response', () async {
@@ -134,7 +149,7 @@ void main() {
     final refreshing = service.refresh();
     when(() => auth.signOut()).thenAnswer((_) async {});
     await service.signOut();
-    pending.complete(result(response('owner', 2)));
+    pending.complete(result(response('owner')));
     await refreshing;
     expect(service.current, isNull);
   });

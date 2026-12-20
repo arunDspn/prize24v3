@@ -10,9 +10,10 @@ From the repository root:
 ```sh
 make backend-install
 make backend-check
-cd firebase
-firebase deploy --project prize24v3 --only functions:p24,firestore:rules --non-interactive
+make config-check
 ```
+
+For the existing development database, follow the [migration runbook](#firestore-schema-migration) before deploying the new backend.
 
 The Firestore location is explicit in `firebase.json` and checked by `make config-check`.
 Deployment can require billing/IAM/API setup. Do not silently upgrade a project
@@ -29,23 +30,22 @@ or use another project if deployment fails.
   No public operation grants/replaces Owner. Profile fields are allowlisted;
   contact numbers are never labeled verified or used to grant authority.
 - `identityDirectory`: `{section: "shops" | "members", cursor?}`. Owner sees
-  paged shops/memberships; Staff receives only the assigned shop names/status.
+  paged shops and active Staff users; Staff receives only the assigned shop names/status.
   Customer cannot use this endpoint. Pages contain at most 50 records, with
   `nextCursor` for each independently requested section.
 - `readiness`: authenticated connection check; grants no business authority.
 
-Protected collections: `deployment/current` (single Owner UID/deployment),
-`access/{uid}` (effective role/status/shop IDs/revision), `profiles/{uid}`
-(Customer data), `memberships/{uid}` (current/last membership period),
-`requests/{hash}` (caller/request fingerprint and committed result), and
-`audit/{eventId}` (immutable server event envelope). Shop records are consumed
-from `shops/{id}`; shop creation/configuration is provided by the Phase 3 catalog APIs below. Every shop must have the current
-`deploymentId`; an archived shop cannot receive a new assignment.
+The current schema uses `users/{uid}` for the person's profile, `role`, `status`
+and `shopIds`. Firebase Auth UID is the document ID. First sign-in creates a
+Customer. A Staff user has one or more assigned shops; an Owner or Customer has
+an empty assignment list. Owner operations check that exactly one active Owner
+exists. One Firebase project defines the deployment boundary.
 
-Only `access/{ownUid}` has a direct client **get** rule, for live role refresh.
-All client writes, collection lists, audit/profile/other business reads and
-Storage access are denied. Callables read authoritative role/deployment and
-membership inside mutation transactions; cached claims are not role grants.
+Business collections are `shops`, `libraries`, `buckets` and `items`. The server
+writes immutable events to `audit/{eventId}` and successful operation results to
+`requests/{scope}-{hash}`. Only the signed-in user's own `users/{uid}` has a
+direct client get rule, for live role refresh. App writes and other business
+reads use authenticated, authorization-checked callables.
 Business changes, request result and required success audits commit together.
 Business rejections append a bounded failure event without the rejected mutation.
 Structural requests without a valid request ID are rejected before this transaction.
@@ -59,7 +59,7 @@ assigns that shop. No invitations, email channel, matching emails, tokens,
 expiry or separate acceptance. QR alone grants no permission.
 
 Retries retain the request ID. Repeated frames/scans never duplicate successful
-promotion. Unknown/inactive/foreign UID, wrong deployment/shop and non-Owner
+promotion. Unknown/inactive UID, wrong shop and non-Owner
 actors cannot promote. Existing Staff already assigned to that shop is a no-op;
 additional shops use Owner Staff management. Membership, effective role and
 required audits change atomically; Customer profile/history remain untouched.
@@ -77,11 +77,15 @@ No TTL/deletion policy is configured; privacy processing awaits approved policy.
 
 ## Trusted initial Owner provisioning
 
-First enable Firebase Authentication and Google/Apple providers and complete a
-real sign-in in the app. An operator must independently verify the intended Owner
-and business before running this script with IAM-backed Application Default
-Credentials. The Firebase CLI login alone does not provide ADC to Admin SDKs.
-Never put a service-account key in Git or send it through chat.
+In the migrated development schema, sign in and reach Customer Home. A trusted
+project administrator can open Firestore → `users` → the intended UID and change
+only `role` to `owner`. The next online refresh resolves Owner Home. Keep one
+active Owner. The app denies Owner operations when multiple active Owners exist.
+
+For an audited initial grant, the optional IAM-backed Admin SDK command validates
+the enabled Google/Apple identity, checks for one Owner in a transaction, and
+records the provisioning audit. Direct console edits skip those application audit
+entries; the production audit workflow for manual grants remains open.
 
 ```sh
 cd firebase/functions
@@ -89,48 +93,99 @@ npm run build
 node scripts/provision-owner.cjs prize24v3 p24-development OWNER_UID OPERATOR_REFERENCE 'Verified initial Owner' UNIQUE_REQUEST_ID
 ```
 
-The script verifies an enabled Google/Apple Auth identity, requires an existing
-Customer profile, and atomically grants the sole Owner with audits. Concurrent
-attempts cannot produce two Owners. Repeating the existing grant has no extra
-effect; replacing an Owner is refused. Recovery/transfer policy remains P-23.
-The operator/reason are audit evidence, not a substitute for external verification.
+Use authorized Application Default Credentials (ADC). For local user credentials
+for Firebase Authentication, use a Desktop OAuth client with
+`gcloud auth application-default login --client-id-file=/path/to/desktop-oauth-client.json`.
+See [Firebase Admin SDK setup](https://firebase.google.com/docs/admin/setup#test-with-gcloud-end-user-credentials).
+
+## Firestore schema migration
+
+The approved [migration plan](../docs/firestore-migration-plan.md) consolidates
+users, flattens the catalog and embeds current milestones in shop records. The
+migration command preserves IDs, legacy audit events, membership and milestone
+history and request replay results. Run against the development project with
+ADC authorized for Firestore and Cloud Functions. The existing source collections
+stay available for verification and explicit later cleanup.
+
+1. Run a read-only preflight from `firebase/functions`:
+
+   ```sh
+   node scripts/migrate-firestore.cjs prize24v3 --dry-run
+   ```
+
+2. Resolve reported inconsistencies. Set `P24_MAINTENANCE=true` in
+   `firebase/functions/.env.prize24v3`. Deploy all functions and indexes from `firebase/`:
+
+   ```sh
+   firebase deploy --project prize24v3 --only functions:p24,firestore:indexes --non-interactive
+   ```
+
+   Wait for the indexes and all deployments to become ready. Identity and catalog
+   callables return `unavailable` during maintenance; coordinate trusted console
+   edits and operator scripts to pause them too.
+3. From `firebase/functions`, apply the migration with a new private backup file
+   outside the repository:
+
+   ```sh
+   node scripts/migrate-firestore.cjs prize24v3 --apply /private/tmp/p24-firestore-backup.json
+   ```
+
+   The script checks deployed maintenance configuration, saves source and planned
+   writes in an exclusive backup file, verifies each destination before writing,
+   and repeats the dry run afterwards. For partial completion, retain the original
+   backup and use a fresh backup filename on retry.
+4. Deploy `firestore:rules` from `firebase/`, then set `P24_MAINTENANCE=false` and
+   redeploy `functions:p24`. Install a matching app build and run the hosted
+   acceptance checks. Collect a real Customer, Owner and Staff result before
+   requesting cleanup of retired collections.
+5. For rollback before new writes resume, keep functions in maintenance and run
+   `node scripts/migrate-firestore.cjs prize24v3 --rollback BACKUP_PATH`. It
+   checks for conflicts before restoring the affected records. Restore the old
+   functions/rules and app build from the pre-migration revision. Reconcile any
+   new-schema writes before using rollback after testing has resumed.
 
 ## Current deployment and smoke checks
 
-All four Functions and the restrictive Firestore rules are deployed to
-`prize24v3` in `asia-south1`. An unauthenticated POST to every callable returns
-401/UNAUTHENTICATED. A seven-day cleanup policy covers only generated container
-images in the development `gcf-artifacts` repository; audit/data retention is unchanged.
+The simplified schema was migrated to `prize24v3` in `asia-south1` on 2026-12-18.
+All six identity/catalog/readiness callables are active with maintenance off,
+the updated rules are released, and the new composite query checks passed. The
+database contains the two migrated users (one active Owner and one active
+Customer) and two scoped identity request records. The rollback backup is
+`/private/tmp/p24-firestore-backup-20261218.json`. Retired records remain restricted
+pending authorized cleanup. Unauthenticated POST requests to all six callables
+return 401/UNAUTHENTICATED.
 
 ```sh
 cd firebase/functions
-node scripts/check-callables.cjs
+node scripts/check-callables.cjs --include-catalog
 ```
 
 If a real Google/Apple Firebase ID token is supplied locally through
 `P24_SMOKE_ID_TOKEN`, the same script also checks authenticated readiness without
 printing the token. Never paste tokens or credentials into chat or commit them.
-Latest provider inspection still returned `CONFIGURATION_NOT_FOUND`; real sign-in
-and Owner/Staff acceptance have not run. The following gates remain.
+Google sign-in was reported working on 2026-12-14 after the user added a signing
+certificate fingerprint. Hosted Google is enabled. The iOS OAuth configuration
+was refreshed on 2026-12-19 using the existing development app registration, and
+the iOS build and login screen were verified. The Apple provider configuration
+is absent. Authenticated app acceptance remains open.
 
 ## Hosted acceptance still required
 
-1. Initialize Firebase Authentication in `prize24v3` and enable Google/Apple.
-2. Complete native OAuth/client setup per the root README and Flutter Firebase guide.
-3. Re-run the deployed callable smoke checks, including authenticated readiness.
-4. Sign in two real test accounts, resolve both Customers, provision the verified
-   Owner UID, and use a trusted development shop record (Phase 3 supplies shop UI).
-5. On iOS hardware, scan Customer QR under that shop; verify Staff-only UI,
+1. Verify Apple sign-in on iOS using the native sign-in guide.
+2. Re-run the deployed callable smoke checks, including authenticated readiness.
+3. Sign in with the migrated Owner and Customer accounts. Verify their current
+   roles and create a development shop through Phase 3 configuration UI.
+4. On iOS hardware, scan Customer QR under that shop; verify Staff-only UI,
    preserved Customer data, rejection for a non-Owner and real-time final removal.
-6. Verify hosted rules deny every direct write, other-user reads, audit reads and
-   collection lists, while allowing only the signed-in user's own access get.
-7. Confirm required audits and idempotency with a repeated request. Test a stale
+5. Verify hosted rules deny every direct write, other-user reads, audit reads and
+   collection lists, while allowing only the signed-in user's own user get.
+6. Confirm required audits and idempotency with a repeated request. Test a stale
    open Staff session after removal. Never substitute a mock result for this evidence.
 
 Unit tests use a rollback-capable store double; they do not run Firebase emulators
 or establish that hosted IAM, deployed rules or provider credentials work.
 
-## Phase 3 configuration APIs (source implementation; deployment pending)
+## Phase 3 configuration APIs (simplified schema deployed; authenticated acceptance pending)
 
 Both new callables use the existing development parameters for `prize24v3`
 (`1053587140868`), deployment `p24-development`, region `asia-south1`.
@@ -179,20 +234,16 @@ single transaction. Neither endpoint trusts a client role or ID as authorization
 
 Physical paths:
 
-- `shops/{shopId}`: deploymentId, name, giftLibraryId (null initially), internal
-  active status, fixed timezone/currency, creator/updater server timestamps/UIDs, revision.
-- `shops/{shopId}/milestones/{milestoneId}`: stable ID independent of threshold,
-  deploymentId, shopId, visits, adjustmentPolicy, effectiveAt, creator/updater
-  timestamps/UIDs, revision. `versions/{revision}` stores immutable terms; parent
-  `milestoneThresholds/visits-{threshold}` guards unique current thresholds within
-  the shop. Editing releases the old threshold guard and claims the new one in
-  the same transaction. Replay returns its original result without rewinding terms.
-- `libraries/{libraryId}/buckets/{bucketId}/items/{itemId}`: hierarchy of central
-  definitions, each with deploymentId, name, active, timestamps/UIDs, revision.
-  Buckets include independentAllocationEnabled, permissionUpdatedBy/At. Items
-  retain both parent IDs. IDs cannot move between parents through the API.
-- `catalogRequests/{sha256(actorUid:requestId)}`: deployment, caller, canonical
-  fingerprint, result and server timestamp; same transaction as mutation/audit.
+- `shops/{shopId}` stores the shop name, linked `giftLibraryId`, status, fixed
+  timezone/currency defaults, creator/updater metadata, revision and current
+  `milestones` list. Stable milestone IDs and increasing revisions preserve history; the shop transaction
+  enforces distinct thresholds and audits a full immutable version snapshot.
+- `libraries/{libraryId}`, `buckets/{bucketId}`, `items/{itemId}` are root
+  collections. Buckets have `libraryId` and `independentAllocationEnabled`; items
+  have `libraryId` and `bucketId`. Parent references are protected from edits.
+- `requests/catalog-{sha256(actorUid:requestId)}` and
+  `requests/identity-{sha256(actorUid:requestId)}` store the caller, scope,
+  fingerprint, result and timestamp in the same transaction as mutation/audit.
 
 Audits: SHOP_CREATED/UPDATED, SHOP_GIFT_LIBRARY_CONNECTED/DISCONNECTED,
 SHOP_MILESTONE_CREATED/UPDATED, GIFT_LIBRARY_CREATED/UPDATED, GIFT_BUCKET_CREATED/UPDATED,
@@ -203,11 +254,10 @@ business actions commit a failure event only. No allocation/redemption records
 or Customer histories are rewritten. Whole-library links automatically include
 new definitions; they never establish shared physical inventory.
 
-Rules explicitly deny direct access to shops and all descendants, libraries and
-all descendants, and catalog request records. The only direct client grant is
-still the user's own access-document get. No new indexes are needed: all catalog
-queries are parent-collection document-ID pages. Rule source regression tests do
-not replace hosted rules compilation/evaluation.
+Rules deny direct catalog, audit and request reads/writes. The user's own
+`users/{uid}` get is the sole client grant. The index configuration supports the
+active Owner/Staff query and parent-filtered item pages. Rule source checks are
+local verification; hosted evaluation follows the cutover.
 
 Phase 4 must validate current shop configuration and R-18 milestone adjustment for check-ins. Phase 5 must
 validate the current bucket flag, active hierarchy, linked library, actor and shop
@@ -217,11 +267,9 @@ No allocation endpoint or Bucket Scanner is delivered by this configuration phas
 
 ### Phase 3 hosted acceptance (still open)
 
-After deploying the two catalog Functions and rules to the configured development
-project, run `node functions/scripts/check-callables.cjs --include-catalog` from
-`firebase/` to check unauthenticated denial on all six callables. The flag is
-opt-in while the two new endpoints remain undeployed. Then use a verified real
-Owner and a real assigned Staff account:
+The catalog functions and new rules are deployed. Unauthenticated denial on all
+six callables has passed. Continue with a verified real Owner and assigned Staff
+account:
 
 1. Create/edit two shops; create/edit libraries, buckets and items. Link both shops
    to one complete library; a newly created item must appear in each without a
@@ -236,9 +284,9 @@ Owner and a real assigned Staff account:
 4. Attempt every mutation as Staff/Customer. Attempt other-shop/foreign-parent
    browsing and a stale Staff session after unassignment/disconnection. All deny.
 5. Verify direct Firestore get/list/write denial on catalog trees and audit/request
-   records with authenticated Owner, Staff and Customer tokens; own access get works.
+   records with authenticated Owner, Staff and Customer tokens; own user get works.
 6. Verify two simultaneous Owner edits: one commits, the stale revision fails;
    an uncertain replay returns its original result with no second success audit.
 
-Phase 2 Google/Apple, trusted Owner and physical iOS camera gates remain open.
+Phase 2 Apple sign-in, authenticated role routing and physical iOS camera gates remain open.
 Do not turn source/unit tests into hosted acceptance evidence.

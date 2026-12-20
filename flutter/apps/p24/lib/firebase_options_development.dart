@@ -62,6 +62,8 @@ class DefaultFirebaseOptions {
     messagingSenderId: '1053587140868',
     projectId: 'prize24v3',
     storageBucket: 'prize24v3.firebasestorage.app',
+    androidClientId: '1053587140868-ck3el69ala9qlt28l3pvuq098c1k6a35.apps.googleusercontent.com',
+    iosClientId: '1053587140868-j9t7mmh1q1vog2frlltu5idebbvdbulq.apps.googleusercontent.com',
     iosBundleId: 'com.prize24.p24.dev',
   );
 }

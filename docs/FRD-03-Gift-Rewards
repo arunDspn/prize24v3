@@ -230,7 +230,7 @@ Bill amount and bill number are not required inputs for this scanner under the c
 
 When FRD-02 identifies a milestone achievement, the Gift & Rewards domain shall receive an authoritative achievement reference.
 
-The system shall create or ensure one corresponding pending reward-allocation request.
+The earned `milestoneEntitlements/{entitlementId}` record created by FRD-02 serves as the corresponding pending reward-allocation request.
 
 Initial state:
 
@@ -480,12 +480,13 @@ Client-side visibility is not sufficient authorization. All protected transactio
 
 ## 10. Recommended Firestore Data Model
 
-### `giftItems/{giftId}` — illustrative logical item record
+The [updated Phase 5 plan](firestore-migration-plan.md#phase-5--allocation-inventory-and-handover) uses the existing flat catalog and earned entitlements. The following storage targets are proposed. Current user authority and shop/catalog links are checked in each transaction.
+
+### `items/{itemId}` — gift item record
 
 | Field | Purpose |
 |---|---|
-| `tenantId` | Application ownership |
-| `giftLibraryId` | Parent library |
+| `libraryId` | Parent library |
 | `bucketId` | Parent bucket |
 | `name` | Gift name |
 | `description` | Gift details |
@@ -497,37 +498,37 @@ Client-side visibility is not sufficient authorization. All protected transactio
 | `createdAt` | Timestamp |
 | `updatedAt` | Timestamp |
 
-### `milestoneRewardRequests/{requestId}`
+### `milestoneEntitlements/{entitlementId}`
+
+Use the Phase 4 earned entitlement as the pending allocation record. Its immutable terms and triggering check-in remain available after allocation.
 
 | Field | Purpose |
 |---|---|
-| `tenantId` | Application |
 | `customerUid` | Customer |
 | `shopId` | Shop where milestone was earned |
-| `milestoneAchievementId` | Authoritative milestone reference |
+| `milestoneId` | Stable authoritative milestone reference |
+| `milestoneSnapshot` | Earned terms and version |
 | `status` | `PENDING_OWNER_ALLOCATION` or `ALLOCATED` |
-| `giftId` | Selected/resolved gift, when known |
+| `itemId` | Selected gift, when known |
 | `allocationId` | Linked allocation, when confirmed |
-| `createdAt` | Request timestamp |
+| `achievedAt` | Earned timestamp |
 | `allocatedAt` | Allocation timestamp |
 | `allocatedByUid` | Confirming Owner UID |
 
-Use a deterministic relationship with the milestone achievement to prevent duplicate reward requests.
+The entitlement ID enforces one earned reward opportunity per customer/shop/milestone. Allocation and its entitlement update commit together.
 
-### `giftAllocations/{allocationId}`
+### `allocations/{allocationId}`
 
 | Field | Purpose |
 |---|---|
-| `tenantId` | Application |
 | `customerUid` | Recipient |
-| `giftId` | Allocated gift |
-| `giftSnapshot` | Historical gift details |
-| `source` | `STREAK_MILESTONE` or `MANUAL_BUCKET_SCAN` |
+| `itemId` | Allocated gift item |
+| `itemSnapshot` | Historical gift details |
+| `origin` | `milestone` or `independent_bucket_scan` |
 | `shopId` | Required authorized shop for either source |
-| `giftLibraryId` | Source library |
+| `libraryId` | Source library |
 | `bucketId` | Selected bucket |
-| `milestoneRewardRequestId` | Nullable milestone reward reference |
-| `milestoneAchievementId` | Nullable milestone achievement reference |
+| `entitlementId` | Nullable earned milestone entitlement reference |
 | `allocatedByUid` | Actor authorized to finalize this allocation source |
 | `initiatedByUid` | Owner/Staff initiating scan/selection |
 | `initiatorRoleAtTime` | Historical initiator role |
@@ -536,13 +537,15 @@ Use a deterministic relationship with the milestone achievement to prevent dupli
 | `status` | `ALLOCATED` or `REDEEMED` |
 | `redeemedByUid` | Owner who confirmed handover |
 | `redeemedAt` | Handover timestamp |
-| `idempotencyKey` | Duplicate protection |
+| `requestId` | Associated scoped idempotent request |
 
-For manual Bucket allocations, milestone references shall be null.
+Independent Bucket allocations have a null entitlement reference. Milestone allocations reference the earned entitlement. Owner handover updates this allocation record in a separate transaction and writes its own redemption audit event.
 
-For milestone allocations, the related reward request and milestone achievement references shall be populated.
+### `inventory/{inventoryId}` (proposed P-04)
 
-### `auditLogs/{auditId}`
+If physical stock tracking is approved, keep one inventory record per shop/item. The allocation and handover transactions update its approved stock/reservation fields atomically with the allocation and audit. Review stock and settlement policy before implementing this collection.
+
+### `audit/{auditId}`
 
 Gift-related audit event types:
 
@@ -684,7 +687,7 @@ This switch controls independent allocation only. All active buckets remain in t
 
 ### GFT-FR-024 — Logical Bucket Fields
 
-Bucket record: deployment, library ID, bucket ID, display fields, `independentAllocationEnabled`, permission updater UID and server timestamp. Exact physical collection paths belong in the TDD. No independent per-customer Owner-approval record is required by the confirmed permission model.
+Bucket record `buckets/{bucketId}` contains `libraryId`, display fields, `independentAllocationEnabled`, permission updater UID and server timestamp. The configured project supplies deployment context. The enabled-bucket allocation transaction directly creates the allocation after checking the actor and recipient.
 
 ### Additional Confirmed Acceptance Criteria
 

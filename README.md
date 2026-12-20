@@ -30,7 +30,7 @@ make backend-check
 The `readiness` callable requires a Firebase-authenticated caller and returns
 `{"status":"ok","apiVersion":1}`. It does not grant roles or inspect business data.
 The deployment region is required through `P24_FUNCTIONS_REGION`; no production location is assumed.
-Firestore allows only a signed-in user to get their own protected access record.
+Firestore allows only a signed-in user to get their own protected user document.
 All direct client writes and other business/Storage reads remain denied; identity
 business operations go through authorization-checked callables.
 There are no cloud deployments in the setup commands or CI.
@@ -61,11 +61,12 @@ Customer to Staff for that shop; Customer history stays attached to the same UID
 Owner manages assignments/removal; final removal restores Customer. R-16 replaces
 all invitation proposals. No paywall, introduction or telemetry vendor is configured.
 
-Phase 2 hosted acceptance is pending Firebase Authentication/provider setup and
-a verified real Owner account. Development `prize24v3` now has its Firestore
-database, rules and all four identity Functions deployed in `asia-south1`.
-Unauthenticated callable rejection is verified. See [backend setup](firebase/README.md)
-and [native sign-in setup](flutter/apps/p24/firebase/README.md).
+Google sign-in in `prize24v3` was reported working on 2026-12-14. The simplified
+schema is deployed to development in `asia-south1`, with one active Owner and one
+active Customer migrated. iOS Google OAuth options were refreshed. Phase 2 still
+needs authenticated app role, Apple sign-in and Staff QR acceptance. See the
+[migration runbook](firebase/README.md#firestore-schema-migration), [backend setup](firebase/README.md) and
+[native sign-in setup](flutter/apps/p24/firebase/README.md).
 
 ```sh
 make config-check
@@ -110,6 +111,6 @@ must run elsewhere. Development Functions/rules deployment follows in Phase 2.
 
 Phase 2 adds transactional identity/Staff operations, live role invalidation,
 Customer UID QR and immutable transition audits. Phase 3 now implements shop creation and reward configuration in source;
-Staff scanning consumes the selected trusted shop record. Phase 3 catalog deployment and authenticated acceptance remain pending; see the backend guide. Phase 2 is not marked
-complete until the hosted Google/Apple, Owner, camera and authorization acceptance
+Staff scanning consumes the selected trusted shop record. Phase 3 catalog deployment is complete with authenticated acceptance pending; see the backend guide. Phase 2 is not marked
+complete until the remaining hosted identity, Owner, camera and authorization acceptance
 checks in [development progress](docs/development-progress.md) pass.

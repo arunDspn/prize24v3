@@ -79,7 +79,7 @@ An ineligible or rejected check-in shall not change the count.
 
 The system shall track independent counters using the logical key:
 
-`tenantId + customerUid + shopId`
+`customerUid + shopId` within the configured Firebase project.
 
 Visits to different shops shall not be added together for milestone evaluation.
 
@@ -184,7 +184,7 @@ When the transaction is accepted, the system shall:
 6. Increase the applicable shop-specific visit count by one.
 7. Evaluate that shop's milestones.
 8. Write the required audit records.
-9. Ensure the first-visit follower relationship and a durable topic-sync request under FRD-06.
+9. Create the first-visit `follows` relationship in the same transaction. Its desired state is durable input for the Phase 6 installation/topic reconciliation under FRD-06.
 10. Return the updated visit count and milestone result.
 
 FCM subscription/delivery runs asynchronously; its failure must not duplicate or roll back an accepted check-in. Gift selection/allocation is a separate transaction; its failure must not roll back an earned visit or entitlement.
@@ -251,7 +251,7 @@ For a nonrepeatable milestone, the same customer/shop/milestone combination may 
 
 **Confirmed decision: DEC-05**
 
-A milestone achievement shall generate a record or durable event that the Gift & Rewards domain can use to create a pending reward-allocation request.
+Create one earned milestone entitlement in the check-in transaction. That entitlement is the pending reward-allocation work item consumed by the Gift & Rewards domain.
 
 The initial reward state shall be:
 
@@ -361,11 +361,14 @@ This example does not establish the actual milestone threshold.
 
 ## 6. Recommended Firestore Data Model
 
+The [updated phase plan](firestore-migration-plan.md#phase-4--transactional-check-ins-and-loyalty) proposes the following model within one Firebase project. Existing `users` documents supply current role and Staff assignments; `shops` supplies milestone configuration. Use collision-safe deterministic keys for credited check-ins, bill keys, progress and milestone entitlements, with the existing scoped `requests` and `audit` collections.
+
 ### `checkIns/{checkInId}`
+
+The unique key derives from shop, customer and authoritative shop-local date.
 
 | Field | Purpose |
 |---|---|
-| `tenantId` | Application isolation |
 | `shopId` | Shop where visit occurred |
 | `customerUid` | Customer scanned |
 | `scannedByUid` | Owner/Staff who scanned |
@@ -376,51 +379,54 @@ This example does not establish the actual milestone threshold.
 | `checkedInAt` | Authoritative timestamp |
 | `shopLocalDate` | Date derived from server time in shop timezone |
 | `shopTimezoneAtEvent` | Timezone snapshot for day-boundary audit |
-| `idempotencyKey` | Duplicate-request protection |
+| `requestId` | Associated scoped idempotent request |
 | `eligibilityRuleVersion` | Rule version used |
 | `resultingVisitCount` | Resulting per-shop count |
 
-### `streakProgress/{progressId}`
-
-Recommended deterministic identity based on tenant, customer, and shop.
+### `billKeys/{billKey}`
 
 | Field | Purpose |
 |---|---|
-| `tenantId` | Application |
+| `shopId` | Scope of bill-number uniqueness |
+| `billNumber` | Normalized bill number under the approved policy |
+| `checkInId` | Accepted transaction reference |
+
+The unique key derives from shop ID and normalized bill number. Bill normalization is P-06.
+
+### `shopProgress/{progressId}`
+
+Deterministic identity based on customer and shop.
+
+| Field | Purpose |
+|---|---|
 | `customerUid` | Customer |
 | `shopId` | Shop |
 | `eligibleVisitCount` | Total accepted eligible visits |
 | `lastEligibleCheckInAt` | Most recent eligible visit |
-| `lastCreditedLocalDate` | Atomic daily eligibility guard |
+| `lastCreditedLocalDate` | Most recent credited local date; the check-in key enforces daily uniqueness |
 | `updatedAt` | Update timestamp |
 | `version` | Concurrency control, if required |
 
-### `streakMilestones/{milestoneId}`
+### `shops/{shopId}.milestones`
+
+Read the shop's current milestone list, with stable milestone IDs, visit thresholds, effective dates and revisions. Milestone version snapshots are retained in `audit`. Evaluate the existing R-18 next-eligible-visit policy transactionally against the current terms and prior earned entitlements.
+
+### `milestoneEntitlements/{entitlementId}`
+
+Unique key derives from shop, customer and stable milestone ID.
 
 | Field | Purpose |
 |---|---|
-| `tenantId` | Application |
-| `shopId` | Shop-specific milestone |
-| `targetEligibleVisits` | Required eligible visit total |
-| `enabled` | Milestone availability |
-| `rewardPolicyId` | Optional reward policy reference |
-| `createdAt` | Creation timestamp |
-
-### `milestoneAchievements/{achievementId}`
-
-| Field | Purpose |
-|---|---|
-| `tenantId` | Application |
 | `shopId` | Shop |
 | `customerUid` | Customer |
 | `milestoneId` | Milestone |
-| `targetEligibleVisits` | Target snapshot |
+| `milestoneSnapshot` | Earned threshold, revision and applicable terms |
 | `triggerCheckInId` | Qualifying transaction |
 | `achievedAt` | Achievement timestamp |
-| `rewardRequestId` | Link to Gift & Rewards |
-| `achievementKey` | Duplicate prevention |
+| `status` | `PENDING_OWNER_ALLOCATION`, transitioning on Owner-confirmed allocation |
+| `allocationId` | Allocation reference once Owner confirms |
 
-Reward allocation state belongs to FRD-03 rather than being independently modified from the scanner.
+FRD-03 manages subsequent allocation state on this same entitlement. The check-in scanner creates the pending entitlement and records its audit event.
 
 ## 7. Audit Requirements
 

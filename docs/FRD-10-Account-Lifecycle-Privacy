@@ -71,6 +71,8 @@ This proposal requires explicit business/policy review: notice of forfeiture, al
 
 Enumerate records by UID/deployment, including profile/contact/provider copies, device registrations, follows, check-ins, entitlements, allocations, redemption references, audit snapshots, exports, backups and support requests. Remove/anonymize each according to an approved policy version and retention basis.
 
+Phase 7 starts with the approved `users/{uid}` record and follows the UID across the proposed domain collections in the [updated phase plan](firestore-migration-plan.md#phase-7--lifecycle-and-white-label-operations). Include any retired migration collections and backups in the approved retention policy. The user document's `status` supplies current suspension or processing authority while authorized lifecycle work is underway.
+
 Separate ordinary append-only audit access from authorized privacy processing. Proposed design: minimize personal fields in immutable events and keep removable identity mapping separately. Stable UIDs/references can remain personal identifiers; hashing or deleting a name alone must not be labeled complete anonymization without review. Historical schema/snapshot cleanup may require a separately authorized backend procedure.
 
 Retain transaction integrity and record a privacy-process result without copying deleted PII into the new audit. A retained business reference must not allow re-identification through another undeleted collection unless explicitly justified by policy.
@@ -83,7 +85,7 @@ Shared-device/account switching must not attach the removed account's follows to
 
 ### LIFE-P-007 — Completion and Retry
 
-Use a resumable job with per-data-class checkpoints, policy version, request ID, outcome and restricted operator access. Retrying a stage must not cancel a gift or release stock twice. Do not mark complete while an unapproved retention decision or required processing stage is outstanding.
+Use a resumable job with per-data-class checkpoints, policy version, request ID, outcome and restricted operator access, proposed as `lifecycleJobs/{jobId}` if the approved policy needs durable processing records. Retrying a stage must not cancel a gift or release stock twice. Do not mark complete while an unapproved retention decision or required processing stage is outstanding.
 
 Completion reports what was erased/anonymized, what remains with approved basis, and any backup/export expiry schedule. Never include a full erased profile in completion evidence. Auth identity deletion should not prevent a verified requester receiving status through the approved support channel.
 

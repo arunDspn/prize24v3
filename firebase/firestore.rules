@@ -1,24 +1,12 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // A user's own protected authorization document drives live role refresh.
-    // It contains no invite secrets or preserved Customer profile/history.
-    match /access/{uid} {
+    // The user's own identity document drives live role refresh.
+    match /users/{uid} {
       allow get: if request.auth != null && request.auth.uid == uid;
       allow list, write: if false;
     }
-    // Phase 3 configuration is callable-only, including every nested bucket,
-    // item and milestone. Staff never acquires direct catalog write permission.
-    match /shops/{document=**} {
-      allow read, write: if false;
-    }
-    match /libraries/{document=**} {
-      allow read, write: if false;
-    }
-    match /catalogRequests/{requestId} {
-      allow read, write: if false;
-    }
-    // Business reads/mutations use authenticated callables with fresh authority.
+    // All business collections and retired paths are protected by default.
     match /{document=**} {
       allow read, write: if false;
     }

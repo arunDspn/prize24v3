@@ -112,7 +112,6 @@ void main() {
       const IdentitySession(
         uid: 'staff',
         role: IdentityRole.staff,
-        revision: 2,
         shopIds: ['shop-a'],
       ),
     );

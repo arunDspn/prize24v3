@@ -124,21 +124,27 @@ class FirebaseIdentityService implements IdentityService {
     if (uid == null) return;
     final epoch = _epoch;
     _authorization = _firestore
-        .doc('access/$uid')
+        .doc('users/$uid')
         .snapshots(includeMetadataChanges: true)
         .listen(
           (snapshot) {
             if (epoch != _epoch || _auth.currentUser?.uid != uid) return;
-            final revision = snapshot.data()?['revision'];
+            final data = snapshot.data();
+            final session = current;
             if (snapshot.metadata.isFromCache ||
                 !snapshot.exists ||
-                snapshot.data()?['status'] != 'active') {
+                data?['status'] != 'active') {
               _resolution++;
               _publish(null);
-            } else if (revision != current?.revision) {
+            } else if (session == null ||
+                data!['role'] != session.role.name ||
+                data['shopIds'] is! List ||
+                !listEquals(data['shopIds'] as List, session.shopIds) ||
+                (session.role == IdentityRole.customer &&
+                    (data['displayName'] != session.displayName ||
+                        data['phone'] != session.phone))) {
               // Hide the prior role before resolving its replacement.
-              _publish(null);
-              unawaited(refresh().catchError((Object _) => _publish(null)));
+              unawaited(refresh().catchError((Object _) {}));
             }
           },
           onError: (Object _) {
@@ -181,7 +187,6 @@ class FirebaseIdentityService implements IdentityService {
       IdentitySession(
         uid: uid,
         role: role,
-        revision: data['revision'] as int,
         shopIds: List<String>.unmodifiable(data['shopIds'] as List),
         displayName: profile?['displayName'] as String? ?? '',
         phone: profile?['phone'] as String? ?? '',

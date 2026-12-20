@@ -61,11 +61,11 @@ Unavailable authority fails closed. Rejected scans grant no permission. A failur
 
 ## 4. Membership Contract
 
-- Effective access: deployment, UID, role, active status, shop IDs, authorization revision; server-managed only.
-- Membership: UID, deployment, active/removed status, shop IDs, period reference, adding/removing Owner and server timestamps.
+- The Firebase UID is the document ID of `users/{uid}`. Current role, active status, assigned `shopIds`, profile and optional last Staff period ID live in that document. Server operations update role and assignments atomically.
+- Audit events retain membership periods, adding/removing Owner, shop changes and timestamps.
 - Audit: actor UID/role, affected UID, selected shop or assignment changes, previous/new role, outcome, server timestamp and request ID.
 - New audited membership periods retain references to prior periods. No invite tokens, email matching, delivery or expiry state.
-- Customer profile/history is separate from effective role and never rewritten by Staff lifecycle operations.
+- Basic profile fields are retained in the same user document across role changes. Customer history retains the UID and stays protected by role checks.
 
 ## 5. Remaining Policy Boundaries
 

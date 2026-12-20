@@ -3,42 +3,7 @@ const assert = require('node:assert/strict');
 const { CatalogService } = require('../lib/catalog');
 const { IdentityService } = require('../lib/identity');
 
-class MemoryStore {
-  data = new Map();
-  queue = Promise.resolve();
-  failAudit = false;
-  afterList;
-  run(work) {
-    const result = this.queue.then(async () => {
-      const draft = structuredClone(this.data);
-      let writing = false;
-      const result = await work({
-        get: async path => {
-          assert.equal(writing, false, 'reads must precede writes');
-          return structuredClone(draft.get(path));
-        },
-        set: (path, value) => { writing = true; draft.set(path, structuredClone(value)); },
-        create: (path, value) => {
-          writing = true;
-          if (this.failAudit && path.startsWith('audit/')) throw new Error('audit unavailable');
-          assert.equal(draft.has(path), false);
-          draft.set(path, structuredClone(value));
-        },
-      });
-      this.data = draft;
-      return result;
-    });
-    this.queue = result.catch(() => {});
-    return result;
-  }
-  async list(collection, limit, after) {
-    const items = [...this.data].filter(([path]) => path.startsWith(`${collection}/`) && !path.slice(collection.length + 1).includes('/'))
-      .map(([path, value]) => ({ ...value, id: path.slice(collection.length + 1) }))
-      .sort((a, b) => a.id.localeCompare(b.id)).filter(r => !after || r.id > after).slice(0, limit);
-    this.afterList?.();
-    return structuredClone(items);
-  }
-}
+const { MemoryStore } = require('./memory-store.cjs');
 const caller = uid => ({ uid, token: { firebase: { sign_in_provider: 'google.com' } } });
 const deployment = 'p24-development';
 async function setup() {
@@ -86,7 +51,7 @@ test('bucket opt-in defaults false, Owner edits permission, and before/after val
   assert.equal(event.after.independentAllocationEnabled, true);
   await action('updateBucket', { id: bucket.id, libraryId: library.id, revision: 2,
     name: 'Disabled', active: true, independentAllocationEnabled: false });
-  assert.equal(store.data.get(`libraries/${library.id}/buckets/${bucket.id}`).independentAllocationEnabled, false);
+  assert.equal(store.data.get(`buckets/${bucket.id}`).independentAllocationEnabled, false);
 });
 
 test('strict fields prevent forged authority, permissions, stock, parent moves, and milestone restrictions', async () => {
@@ -109,11 +74,11 @@ test('Staff and Customer cannot mutate any configuration, even via direct backen
   }
 });
 
-test('hierarchy, deployment and active-library validation reject invalid links and item parents', async () => {
+test('hierarchy and active-library validation reject invalid links and item parents', async () => {
   const { store, action, shop, library, bucket } = await setup();
   const other = await action('createLibrary', { name: 'Other', active: true });
   await assert.rejects(action('createItem', { libraryId: other.id, bucketId: bucket.id, name: 'Bad', active: true }), { code: 'not-found' });
-  store.data.get(`libraries/${other.id}`).deploymentId = 'foreign';
+  store.data.delete(`libraries/${other.id}`);
   await assert.rejects(action('setShopLibrary', { shopId: shop.id, revision: 1, libraryId: other.id }), { code: 'not-found' });
   await action('updateLibrary', { id: library.id, revision: 1, name: 'Inactive', active: false });
   await assert.rejects(action('setShopLibrary', { shopId: shop.id, revision: 1, libraryId: library.id }), { code: 'failed-precondition' });
@@ -140,7 +105,7 @@ test('concurrent retries have one effect; payload reuse and replay after Owner r
   assert.equal(a.id, b.id);
   assert.equal(successes(store).length, before + 1);
   await assert.rejects(catalog.execute(caller('owner'), 'createShop', { ...data, name: 'Changed' }), { code: 'already-exists' });
-  store.data.get('deployment/current').ownerUid = 'replacement';
+  store.data.get('users/owner').role = 'customer';
   await assert.rejects(catalog.execute(caller('owner'), 'createShop', data), { code: 'permission-denied' });
 });
 
@@ -179,27 +144,24 @@ test('page revalidates authority after query: assignment revocation, role remova
     await action('setShopLibrary', { shopId: shop.id, revision: 1, libraryId: library.id });
     store.afterList = () => {
       if (change === 'assignment') {
-        store.data.get('access/staff').shopIds = ['different'];
-        store.data.get('memberships/staff').shopIds = ['different'];
+        store.data.get('users/staff').shopIds = ['different'];
       } else if (change === 'role') {
-        store.data.get('access/staff').role = 'customer';
-        store.data.get('access/staff').shopIds = [];
+        store.data.get('users/staff').role = 'customer';
+        store.data.get('users/staff').shopIds = [];
       } else store.data.get(`shops/${shop.id}`).giftLibraryId = null;
     };
     await assert.rejects(catalog.page(caller('staff'), { section: 'buckets', shopId: shop.id, libraryId: library.id }), { code: 'permission-denied' });
   }
 });
 
-test('Owner pagination is bounded, parent-scoped and filters foreign deployment records', async () => {
+test('Owner pagination is bounded and parent-scoped', async () => {
   const { store, catalog } = await setup();
   for (let i = 0; i < 55; i++) store.data.set(`libraries/page-${String(i).padStart(3, '0')}`, { deploymentId: deployment, name: `${i}` });
-  store.data.set('libraries/foreign', { deploymentId: 'other', name: 'secret' });
   const first = await catalog.page(caller('owner'), { section: 'libraries' });
   assert(first.items.length <= 50);
   assert(first.nextCursor);
   const second = await catalog.page(caller('owner'), { section: 'libraries', cursor: first.nextCursor });
   assert.equal(new Set([...first.items, ...second.items].map(r => r.id)).size, 56);
-  assert.equal([...first.items, ...second.items].some(r => r.name === 'secret'), false);
 });
 
 test('one whole library serves two shops and includes new gifts; disabled bucket still appears for milestone selection', async () => {
@@ -245,8 +207,8 @@ test('Owner edits milestones at any time with stable IDs and version snapshots; 
   assert.equal(edited.visits, 2);
   assert.equal(edited.revision, 2);
   assert.equal(edited.adjustmentPolicy, 'nextEligibleVisit');
-  assert.equal(store.data.get(`shops/${shop.id}/milestones/${milestone.id}/versions/1`).visits, 7);
-  assert.equal(store.data.get(`shops/${shop.id}/milestones/${milestone.id}/versions/2`).visits, 2);
+  assert.equal(successes(store).map(([, e]) => e).find(e => e.event === 'SHOP_MILESTONE_CREATED').version.visits, 7);
+  assert.equal(successes(store).map(([, e]) => e).find(e => e.event === 'SHOP_MILESTONE_UPDATED').version.visits, 2);
   assert.deepEqual([...store.data].filter(([key]) => /^(visits|entitlements)\//.test(key)), history);
   const event = successes(store).map(([, e]) => e).find(e => e.event === 'SHOP_MILESTONE_UPDATED');
   assert.equal(event.previousVisits, 7);
@@ -260,7 +222,7 @@ test('milestone edits cannot collide with another threshold or move to another s
   const milestone = await action('createMilestone', { shopId: shop.id, visits: 7 });
   await action('createMilestone', { shopId: shop.id, visits: 2 });
   await assert.rejects(action('updateMilestone', { shopId: shop.id, id: milestone.id, revision: 1, visits: 2 }), { code: 'already-exists' });
-  assert.equal(store.data.get(`shops/${shop.id}/milestones/${milestone.id}`).visits, 7);
+  assert.equal(store.data.get(`shops/${shop.id}`).milestones.find(m => m.id === milestone.id).visits, 7);
   const other = await action('createShop', { name: 'Other' });
   await assert.rejects(action('updateMilestone', { shopId: other.id, id: milestone.id, revision: 1, visits: 2 }), { code: 'not-found' });
 });

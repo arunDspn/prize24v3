@@ -51,7 +51,6 @@ void main() {
         IdentitySession(
           uid: customerSession.uid,
           role: IdentityRole.staff,
-          revision: 2,
           shopIds: const ['shop-a'],
         ),
       );

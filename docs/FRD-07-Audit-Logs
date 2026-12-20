@@ -831,21 +831,16 @@ No streak milestone is required.
 
 ### 12.1 Firestore Collections
 
-For an isolated Firebase deployment:
+The approved configuration schema already stores events in `audit/{eventId}` and request reconciliation results in `requests/{scope}-{hash}`. Phase 4 proposes `billKeys/{billKey}` for shop-scoped bill uniqueness. The key derives from the shop ID and normalized bill number. Phase 6 builds Owner audit browsing and CSV on the existing audit collection. See the [remaining phase plan](firestore-migration-plan.md#7-future-phases).
 
-- `auditLogs/{auditId}`
-- `shops/{shopId}/billRegistry/{billKey}`
-
-The bill registry is a recommended implementation mechanism for enforcing shop-scoped uniqueness.
-
-If multiple white-label deployments share a Firebase project, collection paths, document identifiers and authorization rules shall explicitly enforce deployment isolation.
+The configured Firebase project supplies the deployment boundary. Audit events retain their explicit deployment and historical actor/shop metadata.
 
 ### 12.2 Audit Log Common Fields
 
 | Field | Data Type | Description |
 |---|---|---|
-| auditId | String | Unique audit event ID |
-| eventType | String | Event classification |
+| `eventId` (document ID) | String | Unique audit event ID |
+| `event` | String | Event classification |
 | category | String | Functional domain |
 | deploymentId | String | White-label deployment |
 | actorUid | String / Null | Initiating user |
@@ -858,13 +853,15 @@ If multiple white-label deployments share a Firebase project, collection paths, 
 | shopNameSnapshot | String / Null | Historical shop name |
 | entityType | String | Primary affected entity type |
 | entityId | String / Null | Primary affected entity ID |
-| status | String | Activity result |
+| `outcome` | String | Activity result |
 | failureReasonCode | String / Null | Standardized rejection or failure reason |
 | correlationId | String | Related operation identifier |
 | requestId | String | Original request identifier |
-| createdAt | Timestamp | Trusted audit timestamp |
+| `timestamp` | Integer | Trusted audit UTC epoch milliseconds |
 | schemaVersion | Integer | Audit schema version |
-| metadata | Map | Event-specific metadata |
+| Event-specific fields | Varies | Allowlisted event metadata, including relevant source IDs and snapshots |
+
+The fields above adopt the existing audit envelope. Older illustrative event aliases and optional reporting fields are resolved through the event catalog and approved P-22 filters. Existing audit records and their IDs remain valid.
 
 Name snapshots remain subject to approval and applicable privacy policy.
 
@@ -994,32 +991,29 @@ All examples are illustrative. IDs, names, monetary amounts and milestone thresh
 
 ```json
 {
-  "auditId": "audit_001",
-  "eventType": "SHOP_CHECKIN_RECORDED",
+  "event": "SHOP_CHECKIN_RECORDED",
   "category": "CHECKIN",
   "deploymentId": "deployment_001",
   "actorUid": "staff_001",
-  "actorRole": "STAFF",
+  "actorRole": "staff",
   "actorType": "USER",
   "customerUid": "customer_001",
   "shopId": "shop_001",
   "entityType": "CHECKIN",
   "entityId": "checkin_001",
-  "status": "SUCCESS",
+  "outcome": "success",
   "correlationId": "transaction_001",
   "requestId": "request_001",
-  "createdAt": "2026-11-24T10:00:00Z",
+  "timestamp": 1795514400000,
   "schemaVersion": 1,
-  "metadata": {
-    "checkInId": "checkin_001",
-    "billNumber": "INV-1045",
-    "billAmountMinor": 150000,
-    "currencyCode": "INR",
-    "previousVisitCount": 4,
-    "updatedVisitCount": 5,
-    "milestoneReached": true,
-    "milestoneIds": ["milestone_005"]
-  }
+  "checkInId": "checkin_001",
+  "billNumber": "INV-1045",
+  "billAmountMinor": 150000,
+  "currencyCode": "INR",
+  "previousVisitCount": 4,
+  "updatedVisitCount": 5,
+  "milestoneReached": true,
+  "milestoneIds": ["milestone_005"]
 }
 ```
 
@@ -1027,28 +1021,25 @@ All examples are illustrative. IDs, names, monetary amounts and milestone thresh
 
 ```json
 {
-  "auditId": "audit_002",
-  "eventType": "DUPLICATE_BILL_REJECTED",
+  "event": "DUPLICATE_BILL_REJECTED",
   "category": "CHECKIN",
   "deploymentId": "deployment_001",
   "actorUid": "staff_002",
-  "actorRole": "STAFF",
+  "actorRole": "staff",
   "actorType": "USER",
   "customerUid": "customer_002",
   "shopId": "shop_001",
   "entityType": "CHECKIN_ATTEMPT",
   "entityId": "request_002",
-  "status": "REJECTED",
+  "outcome": "rejected",
   "failureReasonCode": "DUPLICATE_BILL_NUMBER",
   "correlationId": "transaction_002",
   "requestId": "request_002",
-  "createdAt": "2026-11-24T10:05:00Z",
+  "timestamp": 1795514700000,
   "schemaVersion": 1,
-  "metadata": {
-    "scannerType": "SHOP_CHECKIN",
-    "billNumber": "INV-1045",
-    "existingCheckInId": "checkin_001"
-  }
+  "scannerType": "SHOP_CHECKIN",
+  "billNumber": "INV-1045",
+  "existingCheckInId": "checkin_001"
 }
 ```
 
@@ -1056,36 +1047,33 @@ All examples are illustrative. IDs, names, monetary amounts and milestone thresh
 
 ```json
 {
-  "auditId": "audit_003",
-  "eventType": "BUCKET_GIFT_ALLOCATED",
+  "event": "BUCKET_GIFT_ALLOCATED",
   "category": "GIFT_ALLOCATION",
   "deploymentId": "deployment_001",
   "actorUid": "owner_001",
-  "actorRole": "OWNER",
+  "actorRole": "owner",
   "actorType": "USER",
   "customerUid": "customer_001",
   "shopId": "shop_001",
   "entityType": "GIFT_ALLOCATION",
   "entityId": "allocation_001",
-  "status": "SUCCESS",
+  "outcome": "success",
   "correlationId": "transaction_003",
   "requestId": "request_003",
-  "createdAt": "2026-11-24T10:10:00Z",
+  "timestamp": 1795515000000,
   "schemaVersion": 1,
-  "metadata": {
-    "giftLibraryId": "library_001",
-    "bucketId": "bucket_001",
-    "giftId": "gift_001",
-    "giftAllocationId": "allocation_001",
-    "allocationSource": "GIFT_BUCKET_SCAN",
-    "milestoneId": null
-  }
+  "libraryId": "library_001",
+  "bucketId": "bucket_001",
+  "itemId": "gift_001",
+  "allocationId": "allocation_001",
+  "origin": "independent_bucket_scan",
+  "milestoneId": null
 }
 ```
 
 The example uses mandatory shop context; Owner and Staff cannot bypass shop authorization by scanning from a shared library.
 
-Firestore timestamps shall use the native Timestamp data type.
+The audit envelope stores the trusted UTC event time as epoch milliseconds. UI and CSV display can format it for the appropriate timezone.
 
 ## 14. Event Correlation
 
@@ -1291,7 +1279,7 @@ The uniqueness rule must remain effective when multiple Staff members submit the
 
 Recommended implementation:
 
-Use a deterministic bill registry document within the shop scope and enforce its creation as part of an atomic transaction.
+Use a deterministic `billKeys` document keyed by shop and normalized bill number, with creation enforced in the same transaction as the credited `checkIns` record.
 
 A client-side query followed by an independent write is insufficient to guarantee uniqueness.
 

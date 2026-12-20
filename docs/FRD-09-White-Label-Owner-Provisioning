@@ -29,7 +29,7 @@ Proposed required configuration (P-01/P-25): immutable brand/deployment ID, busi
 
 ### WLB-FR-002 — Protected Owner Initialization
 
-Trusted operator verifies intended business/Owner and authenticated UID, then provisions the protected Owner role. No public registration becomes Owner automatically, including the first user to sign in.
+Trusted operator verifies intended business/Owner and authenticated UID, then changes the protected `users/{uid}.role` to `owner`. The same user document contains the profile and current shop assignments. No public registration becomes Owner automatically, including the first user to sign in.
 
 An unprovisioned environment must not grant fallback Owner access. It is not an operational branded release until Owner provisioning and isolation checks pass. Failure leaves provisioning incomplete, without a partially published Owner grant.
 
@@ -93,7 +93,7 @@ Publishing accounts, store review, signing, DNS/App Links and release rollback a
 
 ## 7. Audit and Data Contract
 
-Logical protected records: brand identity, environment mapping/config version, Owner UID, provisioning state, trusted operator actions and transfer request/result. Store creator/actor, before/after approved fields, reason, server timestamp, request ID and affected deployment.
+The configured Firebase project defines the deployment. The sole active `users` document with `role: owner` defines Owner authority. Retain trusted operator actions and transfer request/result in audit records. Store creator/actor, before/after approved fields, reason, server timestamp, request ID and affected deployment.
 
 Events include proposed `BRAND_CONFIG_CHANGED`, `OWNER_ROLE_PROVISIONED`, `OWNER_ROLE_TRANSFERRED`, and deployment suspension/decommissioning. Exact code names follow the TDD event catalog. Never audit signing keys, passwords, invite tokens or service-account credentials.
 

@@ -218,7 +218,7 @@ Recommended provisioning sequence:
 1. The intended owner signs in using Google or Apple.
 2. Firebase Authentication creates their authenticated UID.
 3. An authorized operator validates the intended owner and tenant.
-4. The operator assigns the Admin role using a trusted administrative process.
+4. The operator sets `users/{uid}.role` to `owner` through trusted Firestore administration. The backend verifies the single-active-Owner invariant.
 5. The application recognizes the updated role and routes the owner to the Admin dashboard.
 
 Manual configuration shall not rely on a role field that a customer can edit.

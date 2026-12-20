@@ -83,6 +83,7 @@ FRD-05 describes authentication contracts but delegates operational QR onboardin
 | R-16 | Customer signs in first and shows Firebase UID QR; Owner scans via Add as Staff Scanner under each shop, directly activating Staff for that shop. Invitation delivery/token/expiry/acceptance proposals are superseded; same UID/history and removal rules remain | User 2026-12-03; 01/04/05/07/08 |
 | R-17 | India-only operation: fixed Asia/Kolkata and INR; no timezone/currency setup inputs | User 2026-12-08; 01/02/03/09 |
 | R-18 | Owner edits milestone thresholds at any time; preserve stable IDs, versions, cumulative visits and earned rewards. Lowering 7 to 2 at 5 visits makes the next eligible visit (6) due; no reset, instant issuance or recurring reward | User 2026-12-08; 01/02/03/04/07 |
+| R-19 | One user document contains profile, role and shop assignments. Trusted Firestore administration changes the initial Owner role in that document. Keep shops, libraries, buckets and items in root collections; current milestones live in shops with immutable versions in audit. Preserve IDs and history during migration | User 2026-12-18 approved [migration plan](firestore-migration-plan.md); 01/03/05/08/09 |
 
 ### 3.1 Session Decision Evidence
 
@@ -91,6 +92,7 @@ FRD-05 describes authentication contracts but delegates operational QR onboardin
 | 2026-12-01 | “Draft recommended defaults for review” | Authorizes proposals, not product approval |
 | 2026-12-01 | “owner have to enable it on bucket”, during creating/editing; “Once that is enabled, owner and staff can allocate it”; “Staff dont need permission from owner afterwards” | CONFIRMED R-15 / P-05 / D-13; replaces O-03 |
 | 2026-12-03 | “He must sign into app ... customer ... QR code of user ID - Firebase ID ... Owner can scan it ... Add as Staff Scanner ... under each shop” | CONFIRMED R-16; replaces invitation onboarding and P-18 defaults |
+| 2026-12-18 | Requested one user collection with role and approved the Firestore simplification plan | CONFIRMED R-19 for current configuration; remaining phase storage targets are documented for implementation review |
 
 R-15 applies to independent allocations. Owner milestone confirmation and handover remain required. Use an Owner-controlled `independentAllocationEnabled` switch: no implicit opt-in. Validate the current switch and Staff assignment server-side at commit. Disabling blocks new independent allocations without rewriting past allocations/redemptions. This switch does not restrict milestone selection.
 
