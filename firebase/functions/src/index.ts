@@ -5,6 +5,7 @@ import { IdentityService, Caller } from "./identity";
 import { FirestoreStore, RecordData } from "./store";
 import { CheckInService } from "./checkins";
 import { CatalogService } from "./catalog";
+import { RewardService } from "./rewards";
 import { readinessFor } from "./readiness";
 
 initializeApp();
@@ -80,3 +81,12 @@ export const checkInAction = onCall(options, (request) => {
   return checkIns().execute(user, data.operation, object(data.data));
 });
 export const loyaltyDirectory = onCall(options, (request) => checkIns().page(caller(request.auth), object(request.data)));
+
+const rewards = (): RewardService => new RewardService(new FirestoreStore(), deploymentId.value());
+export const giftAction = onCall(options, (request) => {
+  const user = caller(request.auth);
+  const data = object(request.data);
+  if (typeof data.operation !== "string") throw new HttpsError("invalid-argument", "Invalid operation.");
+  return rewards().execute(user, data.operation, object(data.data));
+});
+export const giftDirectory = onCall(options, (request) => rewards().page(caller(request.auth), object(request.data)));

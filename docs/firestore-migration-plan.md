@@ -129,13 +129,13 @@ Read the scanner, recipient and current `shops/{shopId}.milestones` through the 
 
 Implement the shop scanner and bill entry UI, ordinary and milestone success states, and Customer progress. Verify concurrent daily/bill collisions, retry identity, milestone threshold edits, assignment revocation and preservation of historical records. P-06/P-07 confirmed by the user on 2026-12-21 (R-20/R-21).
 
-### Phase 5 — Allocation, inventory and handover
+### Phase 5 — Allocation and handover
 
 - `allocations/{allocationId}` holds the recipient, shop, library, bucket, item, optional entitlement ID, origin, item snapshot, authorizing actors and lifecycle status. The milestone flow reads and updates the Phase 4 entitlement; the independent Bucket Scanner checks the current linked library, bucket flag and Staff assignment at commit. Both create an allocation with a durable audit and request result.
 - Owner handover changes the allocation to `REDEEMED`, records the confirming Owner and timestamp, and creates a distinct redemption audit. This single allocation record represents its lifecycle, with a separate authorized handover transaction.
-- If P-04 approves physical stock, use `inventory` with one document per shop/item and update stock and allocation together. Shared library item definitions remain reusable across shops. Settle quantity, inventory/reservation, eligibility, cancellation and expiry policies at their existing review gates.
+- R-22 confirms unlimited gift definitions. R-23 limits independent allocation to one unit/customer/item/shop/India day, using a deterministic allocation document ID. R-24 keeps pending milestone entitlements and selects from the currently connected active library. Cancellation and expiry retain their review gates.
 
-Implement Owner pending allocation, the independent scanner, Customer reward views and Owner handover. Verify once-only allocation/redemption, role and bucket changes during scans, historical snapshots and any approved stock rules.
+Implement Owner pending allocation, the independent scanner, Customer reward views and Owner handover. Verify once-only allocation/redemption, role and bucket changes during scans, historical snapshots and India-day duplicate prevention.
 
 ### Phase 6 — Followers, FCM and audit tools
 
@@ -148,7 +148,7 @@ Implement first-follow visibility, unfollow, installation lifecycle, Owner messa
 ### Phase 7 — Lifecycle and white-label operations
 
 - Implement approved account suspension and role lifecycle through `users/{uid}.status`, `role` and `shopIds`. For approved Owner transfer, update the affected user records in a controlled transaction and audit the grant/revocation. Preserve the one-active-Owner invariant. Settle production audit capture for direct initial Owner console edits.
-- Implement approved check-in corrections and reward reversals against the original `checkIns`, `billKeys`, `shopProgress`, `milestoneEntitlements`, `allocations` and `inventory` records using compensating audit events and idempotent requests. Keep original uniqueness references and historical terms.
+- Implement approved check-in corrections and reward reversals against the original `checkIns`, `billKeys`, `shopProgress`, `milestoneEntitlements` and `allocations` records using compensating audit events and idempotent requests. Keep original uniqueness references and historical terms.
 - Build approved privacy/export/deletion workflows using the user UID to find related records. A `lifecycleJobs` collection may hold durable processing checkpoints if required by the approved policy. Include legacy migration backups and retired collections in the relevant retention and cleanup review.
 - Configure each branded client's Firebase project, native app identity, assets and signing/release automation. The first authorized Owner assignment uses that project's `users/{uid}.role` after their initial sign-in. Verify project mapping, security, role provisioning, release configuration and recovery operations. Review the remaining P-01/P-09/P-12/P-23/P-24 policies before their respective features and production release.
 

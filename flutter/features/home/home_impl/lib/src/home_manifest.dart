@@ -26,6 +26,12 @@ class const HomeManifest()
           AutoRoute(page: HomeRoute.page, path: '', initial: true),
           AutoRoute(page: ProfileRoute.page, path: 'profile'),
           AutoRoute(page: ProgressRoute.page, path: 'visits'),
+          AutoRoute(page: RewardsRoute.page, path: 'rewards'),
+          AutoRoute(page: GiftPickerRoute.page, path: 'shops/:shopId/gifts'),
+          AutoRoute(
+            page: GiftShopRoute.page,
+            path: 'libraries/:libraryId/buckets/:bucketId/shops',
+          ),
           AutoRoute(page: CheckInRoute.page, path: 'shops/:shopId/check-in'),
           AutoRoute(page: SettingsRoute.page, path: 'settings'),
           AutoRoute(page: CatalogRoute.page, path: 'catalog/:section'),

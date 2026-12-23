@@ -342,6 +342,58 @@ Verification:
   `prize24v3` / `1053587140868`. Android source is maintained through the shared
   app; local execution is iOS only.
 
+## Phase 5 — Gift allocation and redemption (implementation; hosted acceptance pending)
+
+User confirmed R-22/R-23/R-24 on 2026-12-21. Gift definitions have unlimited
+availability, independent gifts are one unit per request and at most one per
+Customer/item/shop/India calendar day, and pending milestone entitlements use
+the currently connected active library while preserving earned terms. One
+item per earned entitlement is the Phase 5 implementation. Quantity expansion,
+corrections, cancellation and expiry retain their review gates.
+
+Implemented:
+
+- Check-in milestone success links each earned entitlement to eligible gift
+  buckets and items. Assigned Staff can prepare an item for later Owner
+  confirmation. The Owner's shop reward queue lists pending entitlements and
+  prepared selections; confirmation creates a single durable allocation.
+- Owner library/bucket scanner selects a linked active shop, and Staff enters
+  through the assigned shop's connected library. Both scan a Customer UID,
+  select an enabled bucket item and explicitly allocate one gift. The server
+  enforces the independent daily limit and current assignment, active hierarchy
+  and permission switch. This flow creates no visit, bill, follow or milestone.
+- Customer **My gifts** has separately paged pending, allocated and redeemed
+  views showing both origins and item snapshots. Owner **Shop rewards** has
+  pending allocation and handover views. Current-role and authorization checks
+  clear sensitive data and suppress late responses; uncertain confirmations
+  reconcile the same request ID.
+- Owner-only handover changes the allocation lifecycle to `REDEEMED` and records
+  its own immutable audit. Current catalog edits and bucket disables do not
+  invalidate earlier allocations. Independent and milestone uniqueness guards,
+  request records and audits are transactional. All business collections remain
+  protected by the default-deny Firestore rules.
+
+Verification:
+
+- All 51 backend tests pass, including six Phase 5 regression tests for concurrent
+  duplicate independent/milestone allocation and handover, Staff/Customer
+  authorization, library replacement, role and permission changes, protected
+  history and mandatory audit rollback. No emulator was used.
+- Full Flutter code generation passes. All 40 Home and 38 host tests pass,
+  including four additional reward regressions for retry, revocation, own history
+  and Customer tabs. Workspace analysis passes with zero errors/warnings and
+  the same 12 informational diagnostics. Development Firebase/native mapping
+  validation passes.
+- Development iOS simulator build passes (Xcode 111.5 seconds). The built app's
+  bundle ID and Firebase service plist match `com.prize24.p24.dev`, `prize24v3`
+  and `1053587140868`. Local native execution remains iOS-only.
+- `giftAction` and `giftDirectory` deployed to `prize24v3` in `asia-south1` (Node.js
+  22) with the required Firestore indexes. Firebase CLI lists all five new
+  composite index definitions. All ten callable unauthenticated smoke checks
+  passed. Authenticated end-to-end acceptance requires real
+  Owner, Staff and Customer accounts and a physical camera. Follow the
+  [Phase 5 hosted runbook](../firebase/README.md#phase-5-hosted-acceptance).
+
 ## Next milestones
 
 The [remaining phase schema and implementation plan](firestore-migration-plan.md#7-future-phases) is aligned with the simplified Firestore model as of 2026-12-18.
@@ -351,7 +403,7 @@ The [remaining phase schema and implementation plan](firestore-migration-plan.md
 | 2 | Hosted identity migration and Owner record verified. Complete authenticated app routing, Customer QR and shop-scoped Staff QR/role changes. |
 | 3 | Simplified catalog functions, indexes and rules deployed. Verify shop/catalog configuration, embedded milestones and bucket allocation switch through a real Owner and assigned Staff account. |
 | 4 | Shop scanner, transactional visit credit, milestone entitlements and Customer progress implemented and deployed to development. Complete authenticated hosted and physical-camera acceptance. |
-| 5 | Add milestone and independent gift allocation, Customer reward views and Owner handover through `allocations`, the existing entitlements and approved shop/item inventory. |
+| 5 | Milestone and independent gift allocation, Customer rewards and Owner handover implemented and deployed to development. Verify authenticated hosted and physical-camera acceptance. |
 | 6 | Extend `follows` with unfollow and FCM reconciliation through protected `installations`, `topicSync` and `broadcasts`; add Owner audit browsing and CSV on the existing audit records. |
 | 7 | Implement approved lifecycle, correction, privacy and Owner transfer workflows against the unified user and domain records. Finish white-label provisioning, release automation and operations. |
 

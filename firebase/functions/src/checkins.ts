@@ -5,53 +5,53 @@ import { Access, Caller, IdentityService } from "./identity";
 import { nextMilestoneVisit } from "./milestones";
 import { RecordData, Store, Transaction } from "./store";
 
-const key = (...parts: string[]): string => createHash("sha256").update(JSON.stringify(parts)).digest("hex");
+export const key = (...parts: string[]): string => createHash("sha256").update(JSON.stringify(parts)).digest("hex");
 const pageSize = 50;
-function fail(code: ConstructorParameters<typeof HttpsError>[0], message: string, reason?: string): never {
+export function fail(code: ConstructorParameters<typeof HttpsError>[0], message: string, reason?: string): never {
   throw new HttpsError(code, message, reason ? { reason } : undefined);
 }
-function id(value: unknown): string {
+export function id(value: unknown): string {
   if (typeof value !== "string" || !/^[A-Za-z0-9_-]{1,128}$/.test(value)) fail("invalid-argument", "Invalid identifier.");
   return value;
 }
-function customerUid(value: unknown): string {
+export function customerUid(value: unknown): string {
   if (typeof value !== "string" || !value || value.length > 128 ||
       value.trim() !== value || value.includes("/") || value === "." || value === "..") {
     fail("invalid-argument", "Invalid Customer QR.", "invalid_customer");
   }
   return value;
 }
-function fields(data: RecordData, allowed: string[]): void {
+export function fields(data: RecordData, allowed: string[]): void {
   if (Object.keys(data).some(field => !allowed.includes(field))) fail("invalid-argument", "Unexpected fields.");
 }
-function localDate(timestamp: number): string {
+export function localDate(timestamp: number): string {
   const parts = new Intl.DateTimeFormat("en-CA", { timeZone: SHOP_TIMEZONE, year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(timestamp);
   const part = (type: string) => parts.find(p => p.type === type)!.value;
   return [part("year"), part("month"), part("day")].join("-");
+}
+
+export async function authorizedShop(tx: Transaction, access: Access, shopId: string): Promise<RecordData> {
+  if (access.role !== "owner" && (access.role !== "staff" || !access.shopIds.includes(shopId))) {
+    fail("permission-denied", "Shop permission required.");
+  }
+  const shop = await tx.get(`shops/${shopId}`);
+  if (!shop || shop.status !== "active") fail("failed-precondition", "Shop is unavailable.", "shop_unavailable");
+  return shop;
+}
+
+export async function activeCustomer(tx: Transaction, uid: string): Promise<Access> {
+  const recipient = await tx.get(`users/${uid}`);
+  if (!recipient || recipient.role !== "customer" || recipient.status !== "active" ||
+      !Array.isArray(recipient.shopIds) || recipient.shopIds.length !== 0 || typeof recipient.displayName !== "string") {
+    fail("failed-precondition", "Scan an active Customer QR.", "invalid_customer");
+  }
+  return recipient as Access;
 }
 
 export class CheckInService {
   private readonly identity: IdentityService;
   constructor(readonly store: Store, readonly deploymentId: string, readonly now = () => Date.now()) {
     this.identity = new IdentityService(store, deploymentId, now);
-  }
-
-  private async shop(tx: Transaction, access: Access, shopId: string): Promise<RecordData> {
-    if (access.role !== "owner" && (access.role !== "staff" || !access.shopIds.includes(shopId))) {
-      fail("permission-denied", "Shop permission required.");
-    }
-    const shop = await tx.get(`shops/${shopId}`);
-    if (!shop || shop.status !== "active") fail("failed-precondition", "Shop is unavailable.", "shop_unavailable");
-    return shop;
-  }
-
-  private async customer(tx: Transaction, uid: string): Promise<Access> {
-    const recipient = await tx.get(`users/${uid}`);
-    if (!recipient || recipient.role !== "customer" || recipient.status !== "active" ||
-        !Array.isArray(recipient.shopIds) || recipient.shopIds.length !== 0 || typeof recipient.displayName !== "string") {
-      fail("failed-precondition", "Scan an active Customer QR.", "invalid_customer");
-    }
-    return recipient as Access;
   }
 
   private event(tx: Transaction, caller: Caller, role: string, event: string, requestId: string,
@@ -73,7 +73,7 @@ export class CheckInService {
       try {
         access = await this.identity.access(tx, caller.uid);
         shopId = id(data.shopId);
-        const shop = await this.shop(tx, access, shopId);
+        const shop = await authorizedShop(tx, access, shopId);
         if (operation !== "lookup" && operation !== "credit") fail("invalid-argument", "Unknown check-in operation.");
         const previous = await tx.get(requestPath);
         if (previous) {
@@ -82,7 +82,7 @@ export class CheckInService {
         }
         canSaveRejection = true;
         uid = customerUid(data.customerUid);
-        const recipient = await this.customer(tx, uid);
+        const recipient = await activeCustomer(tx, uid);
         if (operation === "lookup") {
           fields(data, ["requestId", "shopId", "customerUid"]);
           return { value: { displayName: recipient.displayName, shopName: shop.name } };
@@ -210,7 +210,7 @@ export class CheckInService {
       const entitlementId = id(data.entitlementId);
       const authorize = async (tx: Transaction) => {
         const access = await this.identity.access(tx, caller.uid);
-        const shop = await this.shop(tx, access, shopId);
+        const shop = await authorizedShop(tx, access, shopId);
         const entitlement = await tx.get(`milestoneEntitlements/${entitlementId}`);
         if (!entitlement || entitlement.shopId !== shopId || entitlement.status !== "PENDING_OWNER_ALLOCATION") {
           fail("failed-precondition", "Pending milestone unavailable.");

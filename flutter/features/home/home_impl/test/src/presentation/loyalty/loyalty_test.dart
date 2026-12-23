@@ -11,6 +11,8 @@ import 'package:home_impl/src/presentation/loyalty/bloc/check_in_cubit.dart';
 import 'package:home_impl/src/presentation/loyalty/bloc/loyalty_page_cubit.dart';
 import 'package:home_impl/src/presentation/loyalty/check_in_page.dart';
 import 'package:home_impl/src/presentation/loyalty/progress_page.dart';
+import 'package:home_impl/src/presentation/rewards/bloc/gift_action_cubit.dart';
+import 'package:home_impl/src/presentation/rewards/reward_lists.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:p24_ui_kit/p24_ui_kit.dart';
 
@@ -65,6 +67,193 @@ const _staff = IdentitySession(
 );
 
 void main() {
+  test(
+    'gift confirmation suppresses repeats and reconciles the original request',
+    () async {
+      final identity = IdentityFake(_staff);
+      final loyalty = _Loyalty()..pending = Completer();
+      final cubit = GiftActionCubit(
+        loyalty,
+        identity,
+        'a',
+        'allocateIndependent',
+      );
+      final data = {
+        'bucketId': 'bucket',
+        'itemId': 'item',
+        'customerUid': 'customer',
+      };
+      final first = cubit.submit(data);
+      await cubit.submit(data);
+      expect(loyalty.calls, hasLength(1));
+      loyalty.pending!.completeError(Exception('network'));
+      await first;
+      expect(cubit.state.uncertain, isTrue);
+      await cubit.submit({...data, 'itemId': 'different'});
+      expect(loyalty.calls, hasLength(1));
+      loyalty.pending = null;
+      loyalty.creditResult = {'status': 'ALLOCATED'};
+      await cubit.retry();
+      expect(loyalty.calls[0], loyalty.calls[1]);
+      expect(cubit.state.result!['status'], 'ALLOCATED');
+      await cubit.close();
+      await identity.dispose();
+    },
+  );
+
+  test('gift confirmations enforce Owner authority and suppress revoked late results', () async {
+    final identity = IdentityFake(_staff);
+    final loyalty = _Loyalty()..pending = Completer();
+    final denied = GiftActionCubit(loyalty, identity, 'a', 'redeemGift');
+    expect(denied.state.authorized, isFalse);
+    await denied.submit({'allocationId': 'gift'});
+    expect(loyalty.calls, isEmpty);
+    await denied.close();
+    final cubit = GiftActionCubit(
+      loyalty,
+      identity,
+      'a',
+      'allocateIndependent',
+    );
+    final pending = cubit.submit({
+      'bucketId': 'bucket',
+      'itemId': 'item',
+      'customerUid': 'customer',
+    });
+    identity.change(
+      const IdentitySession(
+        uid: 'staff',
+        role: IdentityRole.staff,
+        shopIds: ['b'],
+      ),
+    );
+    loyalty.pending!.complete({'status': 'ALLOCATED'});
+    await pending;
+    expect(cubit.state.authorized, isFalse);
+    expect(cubit.state.result, isNull);
+    await cubit.close();
+    await identity.dispose();
+  });
+
+  test(
+    'gift history is hidden on role change and Staff cannot load Owner queues',
+    () async {
+      final identity = IdentityFake(customerSession);
+      final loyalty = _Loyalty()..pendingPage = Completer();
+      final history = LoyaltyPageCubit(loyalty, identity, {
+        'section': 'myRedeemedGifts',
+      });
+      identity.change(_staff);
+      loyalty.pendingPage!.complete({
+        'items': [
+          {'id': 'private-gift'},
+        ],
+        'nextCursor': null,
+      });
+      await Future<void>.delayed(Duration.zero);
+      expect(history.state.authorized, isFalse);
+      expect(history.state.items, isEmpty);
+      final queue = LoyaltyPageCubit(loyalty, identity, {
+        'section': 'giftHandovers',
+        'shopId': 'a',
+      });
+      expect(queue.state.authorized, isFalse);
+      expect(loyalty.queries, hasLength(1));
+      await history.close();
+      await queue.close();
+      await identity.dispose();
+    },
+  );
+
+  testWidgets(
+    'Customer gift tabs display the pending, allocated and redeemed states',
+    (tester) async {
+      LocaleSettings.setLocaleSync(HomeLocale.en);
+      final identity = IdentityFake(customerSession);
+      final loyalty = _Loyalty()
+        ..pageResult = {
+          'items': [
+            {
+              'id': 'earned',
+              'status': 'PENDING_OWNER_ALLOCATION',
+              'origin': 'milestone',
+              'shopName': 'Shop A',
+              'visits': 1,
+              'achievedAt': 1766304000000,
+            },
+          ],
+          'nextCursor': null,
+        };
+      final identityCubit = IdentityCubit(identity);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: P24Theme.light(
+            fontFamily: const P24FontFamily(
+              bodyFontFamily: 'Test',
+              headingFontFamily: 'Test',
+              monoFontFamily: 'Test',
+            ),
+          ),
+          home: TranslationProvider(
+            child: HomeScope(
+              authSDK: _Auth(),
+              catalog: CatalogFake(),
+              loyalty: loyalty,
+              child: BlocProvider.value(
+                value: identityCubit,
+                child: const RewardsPage(),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('My gifts'), findsOneWidget);
+      expect(find.text('Earned reward target: 1 visits'), findsOneWidget);
+      expect(find.text('Milestone reward'), findsOneWidget);
+      expect(find.text('Confirm handover'), findsNothing);
+      loyalty.pageResult = {
+        'items': [
+          {
+            'id': 'gift',
+            'status': 'ALLOCATED',
+            'origin': 'independent_bucket_scan',
+            'shopName': 'Shop A',
+            'itemSnapshot': {'name': 'Coffee gift'},
+            'allocatedAt': 1766304000000,
+          },
+        ],
+        'nextCursor': null,
+      };
+      await tester.tap(find.widgetWithText(Tab, 'Allocated'));
+      await tester.pumpAndSettle();
+      expect(find.text('Coffee gift'), findsOneWidget);
+      expect(find.text('Independent gift'), findsOneWidget);
+      expect(find.text('Confirm handover'), findsNothing);
+      loyalty.pageResult = {
+        'items': [
+          {
+            'id': 'gift',
+            'status': 'REDEEMED',
+            'origin': 'independent_bucket_scan',
+            'shopName': 'Shop A',
+            'itemSnapshot': {'name': 'Coffee gift'},
+            'redeemedAt': 1766304000000,
+          },
+        ],
+        'nextCursor': null,
+      };
+      await tester.tap(find.widgetWithText(Tab, 'Redeemed'));
+      await tester.pumpAndSettle();
+      expect(find.text('Coffee gift'), findsOneWidget);
+      expect(find.text('Confirm handover'), findsNothing);
+      await tester.pumpWidget(const SizedBox());
+      unawaited(identityCubit.close());
+      unawaited(identity.dispose());
+      await tester.pump();
+    },
+  );
+
   test('INR parser preserves paise and rejects invalid values', () {
     expect(billAmountMinor(' 12.30 '), 1230);
     expect(billAmountMinor('0.01'), 1);

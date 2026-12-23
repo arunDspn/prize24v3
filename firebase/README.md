@@ -360,3 +360,79 @@ With a real Owner, active Customer and assigned Staff on iOS:
 Record actual hosted results in `docs/development-progress.md`. Local source
 tests simulate concurrency and rollback; authenticated hosted tests and a
 physical-camera test establish end-to-end acceptance.
+
+## Phase 5 — gift allocation and redemption
+
+R-22 allows unlimited gift definitions. R-23 requires one unit per independent
+allocation and one allocation per Customer/item/shop/India calendar day.
+R-24 preserves earned milestone entitlements when the library link changes and
+uses the currently connected active library for the eventual allocation.
+
+`giftAction` accepts `{operation, data}` with a `requestId` and `shopId` for each
+operation:
+
+- `lookupGift`: `bucketId`, `customerUid` (active Customer UID QR).
+- `allocateIndependent`: `bucketId`, `itemId`, `customerUid`. The current bucket
+  enablement and assignment authorize either Owner or assigned Staff.
+- `prepareMilestone`: `entitlementId`, `bucketId`, `itemId`. Saves a Staff/Owner
+  selection within the existing pending entitlement. The entitlement stays pending.
+- `allocateMilestone`: `entitlementId`, `bucketId`, `itemId`. Owner confirms a
+  single item while the entitlement is pending, even in a bucket with independent
+  allocation disabled.
+- `redeemGift`: `allocationId`. Owner confirms physical handover of a committed
+  allocation. Catalog changes do not invalidate an already allocated item.
+
+`allocations/{allocationId}` stores historical shop, hierarchy, item and earned
+milestone snapshots, origin (`milestone` or `independent_bucket_scan`), quantity,
+actors, lifecycle state, and server timestamps. Independent IDs hash shop,
+Customer, item and India day. Milestone IDs derive from the entitlement ID.
+Allocation, entitlement update, scoped request result and audit commit together.
+Handover updates the same allocation to `REDEEMED` and adds a separate audit.
+The entitlement retains its allocation reference. No inventory collection is used.
+
+`giftDirectory` accepts `section` and optional `cursor` (50 records per page):
+
+- `giftShops`: Owner-only, `libraryId`, `bucketId`, returns linked active shops.
+- `giftItems`: Owner/assigned Staff, `shopId`, `bucketId` and either
+  `entitlementId` or `customerUid`. Active items and independent daily-limit status.
+- `giftPending` and `giftHandovers`: Owner-only, `shopId`.
+- `myPendingGifts`, `myAvailableGifts`, `myRedeemedGifts`: current Customer's own
+  records only. The `users` grant and default-deny business collection rules
+  protect these collections, including writes.
+
+Audits include `MILESTONE_GIFT_SELECTION_PREPARED`, `MILESTONE_GIFT_ALLOCATED`,
+`BUCKET_GIFT_ALLOCATED`, `GIFT_REDEEMED`, `GIFT_ALLOCATION_FAILED` and
+`GIFT_REDEMPTION_REJECTED`. Failed transactions preserve the prior state.
+
+### Phase 5 hosted acceptance
+
+Deploy from `firebase/` to the configured development project:
+
+```sh
+firebase deploy --project prize24v3 --only functions:p24:giftAction,functions:p24:giftDirectory,firestore:indexes --non-interactive
+node functions/scripts/check-callables.cjs --include-catalog --include-checkins --include-gifts
+```
+
+Verify with real signed-in Owner, assigned Staff and Customer accounts on iOS:
+
+1. Earn a milestone using the shop check-in. As Staff, select an active bucket
+   and prepare an item. Verify the Customer sees a pending reward and no allocation.
+2. As Owner, open the shop's **Shop rewards**, select the pending entitlement,
+   confirm an item and verify the Customer sees it in Allocated. Try a second
+   confirmation (including after a library change). Verify one allocation.
+3. Enable a bucket, then open its **Bucket Scanner** as Owner or assigned Staff.
+   Scan the Customer QR, select/confirm an item. Verify one independent allocated
+   gift with no new visit, bill, follow or milestone. A second same-day allocation
+   of the same item at the same shop must be rejected. A different item/shop or
+   the next India day can be eligible.
+4. Disable the bucket or revoke Staff assignment during a scan. Confirm that the
+   pending commit is rejected; previously allocated items remain valid.
+5. As Owner confirm physical handover from **Shop rewards**. Verify the Customer
+   moves from Allocated to Redeemed with the original item details, with one
+   separate redemption audit. Repeat the handover to check duplicate rejection.
+6. Disconnect/change the library with a pending milestone. Verify the original
+   earned terms persist and the picker uses the newly connected active library.
+7. Verify own Customer history access, promotion hiding/restoration, direct
+   Firestore denial and same-request retries on connectivity loss.
+
+Record authenticated and physical-camera acceptance in `docs/development-progress.md`.

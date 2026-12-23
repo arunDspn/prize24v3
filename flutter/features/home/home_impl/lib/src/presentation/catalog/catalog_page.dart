@@ -171,6 +171,28 @@ class const _CatalogRecord({
                     ? l10n.independentOn
                     : l10n.independentOff,
               ),
+            if (section == 'buckets' &&
+                item['active'] == true &&
+                item['independentAllocationEnabled'] == true &&
+                (shopId != null || state.owner) &&
+                shopRevision == null)
+              FilledButton.icon(
+                onPressed: enabled
+                    ? () => context.router.push(
+                        shopId == null
+                            ? GiftShopRoute(
+                                libraryId: libraryId!,
+                                bucketId: recordId,
+                              )
+                            : GiftPickerRoute(
+                                shopId: shopId!,
+                                bucketId: recordId,
+                              ),
+                      )
+                    : null,
+                icon: const Icon(Icons.qr_code_scanner),
+                label: Text(context.homeL10n.gifts.bucketScanner),
+              ),
             if (state.owner)
               TextButton.icon(
                 onPressed: enabled

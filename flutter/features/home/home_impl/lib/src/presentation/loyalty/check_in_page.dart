@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:auth_api/auth_api.dart';
 import 'package:dependencies/auto_route.dart';
 import 'package:dependencies/state.dart';
 import 'package:home_impl/src/l10n/home_translations.g.dart';
@@ -8,6 +9,7 @@ import 'package:home_impl/src/presentation/home_shell_page.dart';
 import 'package:home_impl/src/presentation/identity/bloc/identity_cubit.dart';
 import 'package:home_impl/src/presentation/loyalty/bloc/check_in_cubit.dart';
 import 'package:home_impl/src/presentation/loyalty/bloc/loyalty_page_cubit.dart';
+import 'package:home_impl/src/router/home_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:p24_ui_kit/p24_ui_kit.dart';
@@ -76,18 +78,25 @@ class const CheckInView({super.key}) extends StatelessWidget {
                   ],
                 ),
               )
-            : const _CustomerScanner(),
+            : CustomerQrScanner(
+                instructions: l10n.scanCustomer,
+                onScan: cubit.scan,
+              ),
       ),
     );
   }
 }
 
-class const _CustomerScanner() extends StatefulWidget {
+class const CustomerQrScanner({
+  required final String instructions,
+  required final Future<void> Function(String) onScan,
+  super.key,
+}) extends StatefulWidget {
   @override
-  State<_CustomerScanner> createState() => _CustomerScannerState();
+  State<CustomerQrScanner> createState() => _CustomerScannerState();
 }
 
-class _CustomerScannerState extends State<_CustomerScanner> {
+class _CustomerScannerState extends State<CustomerQrScanner> {
   final _camera = MobileScannerController(
     formats: const [BarcodeFormat.qrCode],
   );
@@ -98,32 +107,29 @@ class _CustomerScannerState extends State<_CustomerScanner> {
   }
 
   @override
-  Widget build(BuildContext context) {
-    final l10n = context.homeL10n.loyalty;
-    return Padding(
-      padding: EdgeInsets.all(context.spacing.lg),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(l10n.scanCustomer),
-          SizedBox(height: context.spacing.md),
-          Expanded(
-            child: MobileScanner(
-              controller: _camera,
-              errorBuilder: (_, _) =>
-                  Center(child: Text(context.homeL10n.identity.cameraError)),
-              onDetect: (capture) {
-                final uid = capture.barcodes.firstOrNull?.rawValue;
-                if (uid != null) {
-                  unawaited(context.read<CheckInCubit>().scan(uid));
-                }
-              },
-            ),
+  Widget build(BuildContext context) => Padding(
+    padding: EdgeInsets.all(context.spacing.lg),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(widget.instructions),
+        SizedBox(height: context.spacing.md),
+        Expanded(
+          child: MobileScanner(
+            controller: _camera,
+            errorBuilder: (_, _) =>
+                Center(child: Text(context.homeL10n.identity.cameraError)),
+            onDetect: (capture) {
+              final uid = capture.barcodes.firstOrNull?.rawValue;
+              if (uid != null) {
+                unawaited(widget.onScan(uid));
+              }
+            },
           ),
-        ],
-      ),
-    );
-  }
+        ),
+      ],
+    ),
+  );
 }
 
 class const _BillForm() extends StatefulWidget {
@@ -223,21 +229,19 @@ class const _CheckInSuccess({
           SizedBox(height: context.spacing.lg),
           Text(l10n.milestoneEarned, style: context.typography.heading.h3),
           for (final milestone in earned)
-            Text(l10n.earnedTarget(visits: milestone['visits'].toString())),
-          Text(l10n.pendingReward),
-          SizedBox(height: context.spacing.md),
-          BlocProvider(
-            create: (_) => LoyaltyPageCubit(
-              HomeScope.of(context).loyalty,
-              context.read<IdentityCubit>().service,
-              {
-                'section': 'buckets',
-                'shopId': shopId,
-                'entitlementId': earned.first['id']! as String,
-              },
+            BlocProvider(
+              key: ValueKey(milestone['id']),
+              create: (_) => LoyaltyPageCubit(
+                HomeScope.of(context).loyalty,
+                context.read<IdentityCubit>().service,
+                {
+                  'section': 'buckets',
+                  'shopId': shopId,
+                  'entitlementId': milestone['id']! as String,
+                },
+              ),
+              child: _MilestoneBuckets(visits: milestone['visits'].toString()),
             ),
-            child: const _MilestoneBuckets(),
-          ),
         ],
         SizedBox(height: context.spacing.lg),
         FilledButton(
@@ -249,7 +253,15 @@ class const _CheckInSuccess({
   }
 }
 
-class const _MilestoneBuckets() extends StatelessWidget {
+class const _MilestoneBuckets({required final String visits})
+    extends StatefulWidget {
+  @override
+  State<_MilestoneBuckets> createState() => _MilestoneBucketsState();
+}
+
+class _MilestoneBucketsState extends State<_MilestoneBuckets> {
+  bool _completed = false;
+
   @override
   Widget build(BuildContext context) {
     final state = context.watch<LoyaltyPageCubit>().state;
@@ -259,29 +271,55 @@ class const _MilestoneBuckets() extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(l10n.availableBuckets, style: context.typography.heading.h5),
-        if (state.loading) const LinearProgressIndicator(),
-        if (state.failed) ...[
-          Text(l10n.actionError),
-          TextButton(
-            onPressed: cubit.load,
-            child: Text(context.homeL10n.identity.retry),
-          ),
-        ],
-        if (!state.loading && !state.failed && state.items.isEmpty)
-          Text(l10n.noBuckets),
-        for (final bucket in state.items)
-          Card(
-            child: ListTile(
-              leading: const Icon(Icons.card_giftcard),
-              title: Text(bucket['name'] as String),
+        Text(l10n.earnedTarget(visits: widget.visits)),
+        if (_completed)
+          Text(
+            context.watch<IdentityCubit>().state.session?.role ==
+                    IdentityRole.owner
+                ? context.homeL10n.gifts.allocated
+                : context.homeL10n.gifts.selectionPrepared,
+          )
+        else ...[
+          Text(l10n.pendingReward),
+          Text(l10n.availableBuckets, style: context.typography.heading.h5),
+          if (state.loading) const LinearProgressIndicator(),
+          if (state.failed) ...[
+            Text(l10n.actionError),
+            TextButton(
+              onPressed: cubit.load,
+              child: Text(context.homeL10n.identity.retry),
             ),
-          ),
-        if (state.cursor != null)
-          TextButton(
-            onPressed: state.loading ? null : () => cubit.load(more: true),
-            child: Text(context.homeL10n.catalog.more),
-          ),
+          ],
+          if (!state.loading && !state.failed && state.items.isEmpty)
+            Text(l10n.noBuckets),
+          for (final bucket in state.items)
+            Card(
+              child: ListTile(
+                leading: const Icon(Icons.card_giftcard),
+                title: Text(bucket['name'] as String),
+                onTap: () async {
+                  final success = await context.router.push<bool>(
+                    GiftPickerRoute(
+                      shopId: cubit.query['shopId'] as String,
+                      entitlementId: cubit.query['entitlementId'] as String,
+                      bucketId: bucket['id'] as String,
+                    ),
+                  );
+                  if (!mounted) return;
+                  if (success == true) {
+                    setState(() => _completed = true);
+                  } else if (!cubit.isClosed) {
+                    await cubit.load();
+                  }
+                },
+              ),
+            ),
+          if (state.cursor != null)
+            TextButton(
+              onPressed: state.loading ? null : () => cubit.load(more: true),
+              child: Text(context.homeL10n.catalog.more),
+            ),
+        ],
       ],
     );
   }

@@ -86,6 +86,9 @@ FRD-05 describes authentication contracts but delegates operational QR onboardin
 | R-19 | One user document contains profile, role and shop assignments. Trusted Firestore administration changes the initial Owner role in that document. Keep shops, libraries, buckets and items in root collections; current milestones live in shops with immutable versions in audit. Preserve IDs and history during migration | User 2026-12-18 approved [migration plan](firestore-migration-plan.md); 01/03/05/08/09 |
 | R-20 | Check-in requires a nonblank bill number with trimmed edge whitespace, preserved case and leading zeros, and a positive INR amount with at most two decimal places (integer paise) | User 2026-12-21; confirms P-06; 02/07 |
 | R-21 | A second distinct bill for the same customer/shop/local day is rejected and audited; no visit or completed bill reservation is created | User 2026-12-21; confirms P-07; 02/07 |
+| R-22 | Gift definitions have unlimited availability; physical stock, reservation and consumption tracking are excluded from Phase 5 | User 2026-12-21; replaces P-04; 03 |
+| R-23 | Each independent request allocates one unit, at most one per Customer/item/shop/India calendar day, enforced at commit | User 2026-12-21; resolves P-26 limit; 01/02/03/04/07/08 |
+| R-24 | Pending milestone entitlements survive library changes and select from the currently connected active library; existing allocations retain their item snapshots | User 2026-12-21; resolves P-03 settlement; 01/02/03/04/07 |
 
 ### 3.1 Session Decision Evidence
 
@@ -95,6 +98,7 @@ FRD-05 describes authentication contracts but delegates operational QR onboardin
 | 2026-12-01 | “owner have to enable it on bucket”, during creating/editing; “Once that is enabled, owner and staff can allocate it”; “Staff dont need permission from owner afterwards” | CONFIRMED R-15 / P-05 / D-13; replaces O-03 |
 | 2026-12-03 | “He must sign into app ... customer ... QR code of user ID - Firebase ID ... Owner can scan it ... Add as Staff Scanner ... under each shop” | CONFIRMED R-16; replaces invitation onboarding and P-18 defaults |
 | 2026-12-18 | Requested one user collection with role and approved the Firestore simplification plan | CONFIRMED R-19 for current configuration; remaining phase storage targets are documented for implementation review |
+| 2026-12-21 | Selected unlimited gift definitions, one independent unit per Customer/item/shop/day, and current active library for pending milestones | CONFIRMED R-22/R-23/R-24 |
 
 R-15 applies to independent allocations. Owner milestone confirmation and handover remain required. Use an Owner-controlled `independentAllocationEnabled` switch: no implicit opt-in. Validate the current switch and Staff assignment server-side at commit. Disabling blocks new independent allocations without rewriting past allocations/redemptions. This switch does not restrict milestone selection.
 
@@ -115,7 +119,7 @@ Original C-01…C-12 IDs remain traceable. Drafted resolutions are not approvals
 | C-09 / Critical | White-label Firebase/identity isolation | OPEN: isolated-project default P-01, project/store ownership not approved |
 | C-10 / Critical | UID QR can be copied | PARTIAL: UID retained R-02/current authorization R-14; recipient/rate controls P-13/P-26; no physical-presence guarantee |
 | C-11 / Critical | Revocation with existing session | RESOLVED R-14: current backend state checked at commit |
-| C-12 / High | Concurrent last-stock allocation | PARTIAL: no negative/double fulfillment; shop-scoped reserve/consume model proposed P-04 |
+| C-12 / High | Concurrent last-stock allocation | RESOLVED R-22: unlimited gift definitions; duplicate fulfillment prevented |
 
 ### 4.1 Additional Contradictions Found
 
@@ -133,14 +137,14 @@ Original C-01…C-12 IDs remain traceable. Drafted resolutions are not approvals
 
 ## 5. Completed Defaults for Review
 
-P-05, P-06, P-07 and the R-16 replacement of P-18 are CONFIRMED. R-17/R-18 partly resolve P-02/P-08; their remaining details and other rows remain PROPOSED. Future approval must update affected FRDs and KB together. Unavailable policy evidence is identified separately below.
+P-04, P-05, P-06, P-07, the R-16 replacement of P-18 and the independent allocation limit in P-26 are CONFIRMED. R-24 resolves the pending-library settlement portion of P-03. R-17/R-18 partly resolve P-02/P-08; their remaining details and other rows remain PROPOSED. Future approval must update affected FRDs and KB together. Unavailable policy evidence is identified separately below.
 
 | ID | Drafted default / review choice | Status | Owning FRDs |
 |---|---|---|---|
 | P-01 | Separate Firebase project/business, separate non-production mapping; client-owned project/store accounts where feasible; validate brand/app/environment mapping | PROPOSED | 09/05 |
 | P-02 | Shop name required; timezone/currency fixed for India without setup inputs (R-17). Optional display fields and Active/Inactive/Archived/archive rules still proposed | PARTLY CONFIRMED R-17; lifecycle PROPOSED | 01 |
-| P-03 | Explicit whole-library link, initially disconnected; one active link/shop, multiple library definitions permitted; names/parent references required; preserve earned snapshots/outstanding terms on edits; no milestone subset filter | PROPOSED additions to R-06 | 01/03 |
-| P-04 | Limited physical stock per shop/item; reserve at final allocation, consume at Owner handover, release once on approved cancellation/expiry; pending entitlement reserves nothing | PROPOSED | 03 |
+| P-03 | Explicit whole-library link, initially disconnected; one active link/shop, multiple library definitions permitted; names/parent references required; preserve earned terms and allocated snapshots on edits; select pending milestone gift from currently connected active library; no milestone subset filter | PARTLY CONFIRMED R-24/R-06 | 01/03 |
+| P-04 | Unlimited gift definitions; no physical stock tracking, reservation or consumption | CONFIRMED R-22 (replaces proposed stock model) | 03 |
 | P-05 | Owner enables independent allocation per bucket at creation/edit; enabled bucket allows Owner and assigned Staff direct allocation, no later Owner approval; Owner handover still required | CONFIRMED R-15 | 03/08; 01/05/07 |
 | P-06 | Nonblank bill string, trim edge whitespace, preserve case/leading zeros; positive INR amount with up to two decimal places, stored in minor units; no additional minimum | CONFIRMED R-20 | 02/07 |
 | P-07 | Reject second credited visit on same customer/shop/day; keep failure audit only, no completed bill reservation for second distinct bill | CONFIRMED R-21 | 02/07 |
@@ -162,7 +166,7 @@ P-05, P-06, P-07 and the R-16 replacement of P-18 are CONFIRMED. R-17/R-18 partl
 | P-23 | Verified trusted Owner recovery/atomic transfer; revoke old privilege and audit; outgoing account suspended pending review; no public transfer UI | PROPOSED | 09/05 |
 | P-24 | Controlled status/deletion job; Staff removal/Owner transfer or closure before identity deletion; cancel unfulfilled gifts with notice/release; approved per-class retention/anonymization/export/backup policy | PROPOSED workflow; OPEN policy inputs | 10/07/09 |
 | P-25 | Existing surfaces: Staff shops/both scanners; Customer Profile/Gifts own history/follows; Owner reward approvals/handover in shop/reward context; no new tabs/discovery/Staff history/Owner branding editor | PROPOSED placement/exclusions | 01/03/04/06/08/09 |
-| P-26 | One unit/independent request; default one independent allocation/customer/item/shop/day, Owner configurable; current enabled flag/assignment always required; rate controls; signed QR deferred | PROPOSED limits; enabled flag confirmed | 02/03/04/08 |
+| P-26 | One unit per independent request and one allocation/customer/item/shop/India day; current enabled flag/assignment always required | CONFIRMED R-23/R-15; additional rate controls and signed QR remain deferred | 02/03/04/08 |
 
 ### 5.1 Correction Details (P-09/P-12) — Proposed
 
@@ -185,7 +189,7 @@ P-23 needs a trusted operator and accepted business-ownership evidence. P-01 nee
 | ID | Current disposition |
 |---|---|
 | D-01 Firebase isolation | Proposed P-01 |
-| D-02 Inventory | Proposed P-04 |
+| D-02 Inventory | CLOSED R-22: unlimited definitions |
 | D-03 Staff milestone | CLOSED: pending Owner allocation R-07 |
 | D-04 Repeat milestones | CLOSED: once/customer/shop/milestone R-05 |
 | D-05 Daily visits | CLOSED: at most one credited/customer/shop/local day R-03; second bill handling confirmed R-21/P-07 |
@@ -202,21 +206,21 @@ P-23 needs a trusted operator and accepted business-ownership evidence. P-01 nee
 
 | KB ID | Disposition / review row |
 |---|---|
-| O-01 Inventory ownership/shared libraries | P-03/P-04 |
-| O-02 Deduction timing | P-04 |
+| O-01 Inventory ownership/shared libraries | CLOSED R-22: no stock tracking |
+| O-02 Deduction timing | CLOSED R-22: no stock deduction |
 | O-03 Staff independent approval | CLOSED R-15/P-05/D-13; Owner bucket enablement, no per-allocation approval |
-| O-04 Independent limits | P-26 |
+| O-04 Independent limits | CLOSED R-23 |
 | O-05 Bill validation | CLOSED R-20/P-06 |
 | O-06 Second bill storage | CLOSED R-21/P-07 |
-| O-07 Milestone/library changes | Milestone edit adjustment/earned preservation confirmed R-18; library settlement and quantity remain P-03/P-08 |
-| O-08 Allocated gift visibility | P-15/P-25 |
+| O-07 Milestone/library changes | Milestone edit adjustment/earned preservation confirmed R-18; library settlement R-24; milestone quantity policy P-08 |
+| O-08 Allocated gift visibility | Phase 5 implements own pending, allocated and redeemed reward views; P-15/P-25 |
 | O-09 Re-follow | P-17 |
 | O-10 Staff marketing | P-16 |
 | O-11 Staff onboarding | CLOSED R-16; P-18 invitation defaults superseded. P-19 provider recovery remains separate |
 | O-12 Owner recovery | P-23 |
 | O-13 Offline | P-20 |
 | O-14 Privacy/backup retention | P-24 |
-| O-15 Reversal/returns | P-09/P-12 |
+| O-15 Reversal/returns | P-09/P-12; R-22 excludes stock adjustments |
 | O-16 Messaging/consent/inbox | P-21/P-22/P-24 |
 | O-17 Milestone subsets/quantity | R-06 all active buckets; edits R-18; quantity remains P-08 |
 | O-18 Project/store ownership | P-01 |

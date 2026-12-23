@@ -1,5 +1,19 @@
 # FRD-04: Customer Profile & QR Identity
 
+### Confirmed Phase 5 amendment — 2026-12-21 (R-22/R-23/R-24)
+
+Gift definitions have unlimited availability. Physical stock counts, reservation
+and consumption are excluded (R-22). Each independent allocation is one unit,
+with at most one allocation per Customer, item, shop and Asia/Kolkata calendar
+day (R-23). Pending milestone entitlements survive a shop library change. The
+Owner selects an eligible item from the currently connected active library; the
+earned milestone terms and existing allocation snapshots remain preserved (R-24).
+The Phase 5 screens show Customer pending, allocated and redeemed gifts and the
+Owner's pending allocation and handover queues. One allocation per entitlement
+and Owner-confirmed handover remain required. The correction and expiry proposals
+retain their review status.
+
+
 ### Confirmed milestone adjustment — 2026-12-08 (R-18)
 
 Owner may edit milestone thresholds at any time. Customer cumulative credited
@@ -31,7 +45,7 @@ Confirmed requirements come from consolidated KB v3.6 §§1, 3, 5, 7–10. Propo
 | Customer Profile and Customer QR | No | Hidden | Own only |
 | Own per-shop progress | No | Hidden | Yes |
 | Own redeemed gift history | No | Hidden | Yes |
-| Own pending/allocated gifts | No | Hidden | Proposed P-15 |
+| Own pending/allocated gifts | No | Hidden | Yes (Phase 5) |
 | Unfollow shop | No | Hidden | Own follows only |
 | Edit visit count, gift state or role | No client write | No | No |
 
@@ -135,7 +149,7 @@ Account/profile change audit metadata must minimize PII. No QR camera images, ra
 | CUS-AC-006 | Customer → Staff hides Customer surfaces; final removal restores same history | Confirmed |
 | CUS-AC-007 | Former Staff with no history receives empty Customer view, no reset of other records | Confirmed |
 | CUS-AC-008 | Edit profile cannot change role/status/visit count/gift state | Required authorization |
-| CUS-AC-009 | Both gift origins appear in correct pending/available/redeemed sections | Proposed P-15 |
+| CUS-AC-009 | Both gift origins appear in correct pending/available/redeemed sections | Phase 5 |
 | CUS-AC-010 | Copied QR for active Staff recipient is rejected | Proposed P-13 |
 | CUS-AC-011 | Unverified optional phone never appears verified or grants Staff access | Proposed verification; required authorization |
 | CUS-AC-012 | Account deletion and notification preferences follow approved policies | Proposed P-21/P-24 |

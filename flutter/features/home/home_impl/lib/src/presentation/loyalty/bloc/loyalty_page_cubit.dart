@@ -45,9 +45,16 @@ class LoyaltyPageCubit extends Cubit<LoyaltyPageState> {
   int _epoch = 0;
 
   static bool _allowed(IdentitySession? session, Map<String, dynamic> query) =>
-      query['section'] == 'progress'
-      ? session?.role == IdentityRole.customer
-      : canCheckIn(session, query['shopId'] as String);
+      switch (query['section']) {
+        'progress' ||
+        'myPendingGifts' ||
+        'myAvailableGifts' ||
+        'myRedeemedGifts' => session?.role == IdentityRole.customer,
+        'giftPending' ||
+        'giftHandovers' ||
+        'giftShops' => session?.role == IdentityRole.owner,
+        _ => canCheckIn(session, query['shopId'] as String),
+      };
 
   Future<void> load({bool more = false}) async {
     if (!state.authorized || state.loading) return;

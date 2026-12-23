@@ -64,6 +64,11 @@ class const HomePage({super.key}) extends StatelessWidget {
                       icon: const Icon(Icons.loyalty_outlined),
                       label: Text(context.homeL10n.loyalty.myVisits),
                     ),
+                    OutlinedButton.icon(
+                      onPressed: () => context.router.push(RewardsRoute()),
+                      icon: const Icon(Icons.card_giftcard),
+                      label: Text(context.homeL10n.gifts.myGifts),
+                    ),
                   ] else ...[
                     Text(l10n.shops, style: context.typography.heading.h3),
                     if (session.role == IdentityRole.owner) ...[
@@ -106,6 +111,17 @@ class const HomePage({super.key}) extends StatelessWidget {
                                   ),
                                   icon: const Icon(Icons.qr_code_scanner),
                                   label: Text(context.homeL10n.loyalty.checkIn),
+                                ),
+                              if (session.role == IdentityRole.owner &&
+                                  shop['status'] == 'active')
+                                OutlinedButton.icon(
+                                  onPressed: () => context.router.push(
+                                    RewardsRoute(shopId: shop['id'] as String),
+                                  ),
+                                  icon: const Icon(Icons.card_giftcard),
+                                  label: Text(
+                                    context.homeL10n.gifts.shopRewards,
+                                  ),
                                 ),
                               if (session.role == IdentityRole.owner &&
                                   shop['status'] != 'archived')
