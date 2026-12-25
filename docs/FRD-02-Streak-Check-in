@@ -1,5 +1,9 @@
 # FRD-02: Streak & Check-in
 
+### Confirmed Phase 6 amendment — 2026-12-23
+
+A successfully credited eligible check-in reactivates an existing unfollowed relationship with the same shop (R-25). Preserve the first-follow timestamp and visit/reward history. Rejected check-ins leave follower state untouched. Marketing eligibility remains separate from following.
+
 ### Confirmed Phase 5 amendment — 2026-12-21 (R-22/R-23/R-24)
 
 Gift definitions have unlimited availability. Physical stock counts, reservation

@@ -6,6 +6,10 @@ import { FirestoreStore, RecordData } from "./store";
 import { CheckInService } from "./checkins";
 import { CatalogService } from "./catalog";
 import { RewardService } from "./rewards";
+import { FollowerService } from "./followers";
+import { AuditService } from "./audit";
+import { FirebaseMessagingProvider, TopicSyncService } from "./topic-sync";
+import { onSchedule } from "firebase-functions/v2/scheduler";
 import { readinessFor } from "./readiness";
 
 initializeApp();
@@ -90,3 +94,20 @@ export const giftAction = onCall(options, (request) => {
   return rewards().execute(user, data.operation, object(data.data));
 });
 export const giftDirectory = onCall(options, (request) => rewards().page(caller(request.auth), object(request.data)));
+
+const followers = () => new FollowerService(new FirestoreStore(), deploymentId.value(), new FirebaseMessagingProvider());
+export const followerAction = onCall(options, (request) => {
+  const user = caller(request.auth);
+  const data = object(request.data);
+  if (typeof data.operation !== "string") throw new HttpsError("invalid-argument", "Invalid operation.");
+  return followers().execute(user, data.operation, object(data.data));
+});
+export const followerDirectory = onCall(options, (request) => followers().page(caller(request.auth), object(request.data)));
+const audits = () => new AuditService(new FirestoreStore(), deploymentId.value());
+export const auditDirectory = onCall(options, (request) => audits().page(caller(request.auth), object(request.data)));
+export const auditExport = onCall(options, (request) => audits().export(caller(request.auth), object(request.data)));
+export const reconcileTopics = onSchedule({ region, schedule: "every 1 minutes", maxInstances: 1, concurrency: 1, timeoutSeconds: 540 }, async () => {
+  if (maintenance.value()) return;
+  await followers().expireInterruptedBroadcasts();
+  await new TopicSyncService(new FirestoreStore(), new FirebaseMessagingProvider()).sweep();
+});

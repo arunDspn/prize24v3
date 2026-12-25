@@ -436,3 +436,90 @@ Verify with real signed-in Owner, assigned Staff and Customer accounts on iOS:
    Firestore denial and same-request retries on connectivity loss.
 
 Record authenticated and physical-camera acceptance in `docs/development-progress.md`.
+
+## Phase 6 — followers, messaging and audit
+
+R-25 reactivates the existing follower relationship on a later eligible
+check-in. `unfollow` preserves loyalty, reward and first-follow history.
+The Customer's marketing preference defaults off. `setMarketingPreference`
+controls eligibility separately from following. Staff and Owner roles pause
+Customer delivery across installations, and returning Customers restore
+eligible active follows (R-26/R-27).
+
+`followerAction` accepts `{operation, data}`. `unfollow` takes `shopId` and
+`requestId`. `setMarketingPreference` takes `enabled` and `requestId`.
+`registerInstallation` takes a private random `installationId`, `registrationId`
+and `platform`. `deactivateInstallation` takes the same installation ID and
+can detach a previous account binding. The app stores the installation ID in
+its device-bound secure storage namespace and binds tokens only after the
+Customer preference and OS permission allow delivery. Role or preference
+changes suspend same-account subscriptions while preserving the installation.
+
+`followerDirectory` pages `following` for the current Customer and `followers`
+and `broadcasts` for the Owner's selected `shopId`. Follower counts are taken
+from Firestore and count relationships once across devices. Its
+`announcementEligibility` lookup verifies the Customer, preference, active
+follow and shop/broadcast association before returning the full announcement.
+
+One topic per shop uses `shop_<shopId>` within the development Firebase project.
+`reconcileTopics` runs every minute, processing up to 25 active token records per
+invocation with a durable cursor. The `topicSync` record holds the known topic
+set and pending provider intent. It rechecks current authority, follow and
+installation binding for each change and reconciles uncertain topic operations
+on the next pass. Rotated or provider-invalid token values are retired after
+cleanup. Delivery can lag follower state and changes can race with FCM fanout.
+Only public announcements belong on these topics.
+
+`sendBroadcast` takes `shopId`, `requestId`, `title` and `body`. The current
+Owner can submit ten broadcasts per shop/India day, including attempts that
+later fail. The server commits intent, quota and submission audit before the
+FCM call. It records the provider outcome separately. A replay reads the
+original status. An interrupted or uncertain send becomes `unknown` and is
+never resent automatically. Long or multibyte text has a bounded push preview,
+with full content available on tap after current eligibility is verified.
+
+`auditDirectory` accepts optional `from`/`to` epoch milliseconds, `shopId`,
+`actorUid`, `event` and compound `cursor`. `from` is inclusive and `to` is
+exclusive. The Owner can combine all filters. Pages have up to 50 allowlisted
+rows, newest first, with a document ID tiebreaker. `auditExport` accepts the same
+filters without the cursor plus `requestId`. CSV timestamps are UTC ISO-8601,
+bill amounts are integer paise and formula-like cells are escaped. Exports are
+limited to 1,000 events and 2 MB. The service records the filtered export or
+limit rejection in the immutable audit. The app presents the resulting CSV in
+the system share sheet. The server stores neither a CSV file nor device tokens
+in audit/export records. Existing Firestore default-deny rules cover all
+Phase 6 collections.
+
+### Phase 6 hosted acceptance
+
+```sh
+firebase deploy --project prize24v3 --only functions:p24:identitySession,functions:p24:checkInAction,functions:p24:followerAction,functions:p24:followerDirectory,functions:p24:auditDirectory,functions:p24:auditExport,functions:p24:reconcileTopics,firestore:indexes --non-interactive
+node functions/scripts/check-callables.cjs --include-catalog --include-checkins --include-gifts --include-messaging
+```
+
+Verify the Firebase Cloud Messaging API is enabled. The Functions runtime
+service account needs `cloudmessaging.messages.create` and the topic subscription
+create/delete permissions. Configure Push Notifications for the Apple App ID
+and upload the development APNs authentication key in Firebase Cloud Messaging
+settings. Use the native development setup in the
+[app Firebase guide](../flutter/apps/p24/firebase/README.md). See the
+[FCM Admin topic guide](https://firebase.google.com/docs/cloud-messaging/manage-topic-subscriptions)
+and [Flutter FCM setup](https://firebase.google.com/docs/cloud-messaging/flutter/get-started).
+
+1. With real development accounts, credit a first eligible visit, verify
+   Customer Following and the Owner's unique follower count, then unfollow.
+   A rejected visit leaves the follow inactive. A later eligible visit restores it.
+2. On a physical iPhone, enable **Shop announcements**, allow OS permission and
+   confirm the installation reconciles to its shop's topic. Verify denied OS
+   permission leaves Following intact. Check opt-out and logout, token rotation,
+   account switching, Staff promotion and restoration with a second installation.
+3. As Owner on a test shop, confirm a public test broadcast and verify it reaches
+   eligible devices. Confirm the full message opens after tapping the preview.
+   Verify separate provider outcome and quota audits. Do not send acceptance
+   broadcasts to a shop with real marketing recipients.
+4. As Owner, filter Audit logs by date, shop, actor and event, inspect event details
+   and export. Confirm CSV matches the filter, retains exact paise, safely encodes
+   a formula-like value and appears as an export audit. Verify Staff and Customer
+   direct authorization denial and Firestore rule denial.
+
+Record actual acceptance and device evidence in `docs/development-progress.md`.

@@ -32,16 +32,31 @@ class const FirebaseLoyaltyService() implements LoyaltyService {
   Future<Map<String, dynamic>> execute(
     String operation,
     Map<String, dynamic> data,
-  ) => _call(
-    ['lookup', 'credit'].contains(operation) ? 'checkInAction' : 'giftAction',
-    {'operation': operation, 'data': data},
-  );
+  ) {
+    if (operation == 'exportAudit') return _call('auditExport', data);
+    final endpoint = switch (operation) {
+      'lookup' || 'credit' => 'checkInAction',
+      'unfollow' ||
+      'setMarketingPreference' ||
+      'sendBroadcast' => 'followerAction',
+      _ => 'giftAction',
+    };
+    return _call(endpoint, {'operation': operation, 'data': data});
+  }
 
   @override
-  Future<Map<String, dynamic>> page(Map<String, dynamic> query) => _call(
-    ['progress', 'buckets'].contains(query['section'])
-        ? 'loyaltyDirectory'
-        : 'giftDirectory',
-    query,
-  );
+  Future<Map<String, dynamic>> page(Map<String, dynamic> query) {
+    if (query['section'] == 'audit') {
+      return _call('auditDirectory', {...query}..remove('section'));
+    }
+    final endpoint = switch (query['section']) {
+      'progress' || 'buckets' => 'loyaltyDirectory',
+      'following' ||
+      'followers' ||
+      'broadcasts' ||
+      'announcementEligibility' => 'followerDirectory',
+      _ => 'giftDirectory',
+    };
+    return _call(endpoint, query);
+  }
 }

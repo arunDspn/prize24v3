@@ -29,6 +29,7 @@ dependencies:
   qr_flutter: ^4.1.0
   router_registry:
     path: ../../../shared/router_registry
+  share_plus: ^13.3.0
 
 dev_dependencies:
   auto_route_generator: ^10.6.0

@@ -162,6 +162,10 @@ export class CheckInService {
       tx.create(`follows/${progressId}`, { shopId, customerUid: uid, status: "active",
         followSource: "first_eligible_checkin", firstFollowedAt: timestamp, updatedAt: timestamp, unfollowedAt: null });
       this.event(tx, caller, access.role, "FOLLOW_CREATED", requestId, timestamp, context);
+    } else if (follow?.status === "unfollowed") {
+      tx.set(`follows/${progressId}`, { ...follow, status: "active", followSource: "eligible_checkin_refollow",
+        followedAgainAt: timestamp, updatedAt: timestamp, unfollowedAt: null });
+      this.event(tx, caller, access.role, "FOLLOW_REACTIVATED", requestId, timestamp, context);
     }
     return { checkInId, shopLocalDate: date, eligibleVisitCount: count, earned: earned.map(e => ({
       id: e.id, visits: e.milestoneSnapshot.visits, achievedVisitCount: count,

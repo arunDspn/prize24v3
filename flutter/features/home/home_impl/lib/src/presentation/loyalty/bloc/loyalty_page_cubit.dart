@@ -11,16 +11,25 @@ class LoyaltyPageState extends Equatable {
     required this.authorized,
     this.items = const [],
     this.cursor,
+    this.count,
     this.loading = false,
     this.failed = false,
   });
   final bool authorized;
   final List<Map<String, dynamic>> items;
   final String? cursor;
+  final int? count;
   final bool loading;
   final bool failed;
   @override
-  List<Object?> get props => [authorized, items, cursor, loading, failed];
+  List<Object?> get props => [
+    authorized,
+    items,
+    cursor,
+    count,
+    loading,
+    failed,
+  ];
 }
 
 /// Own progress and milestone bucket pages share paging and revocation behavior.
@@ -49,10 +58,13 @@ class LoyaltyPageCubit extends Cubit<LoyaltyPageState> {
         'progress' ||
         'myPendingGifts' ||
         'myAvailableGifts' ||
-        'myRedeemedGifts' => session?.role == IdentityRole.customer,
+        'myRedeemedGifts' ||
+        'following' => session?.role == IdentityRole.customer,
         'giftPending' ||
         'giftHandovers' ||
-        'giftShops' => session?.role == IdentityRole.owner,
+        'giftShops' ||
+        'followers' ||
+        'broadcasts' => session?.role == IdentityRole.owner,
         _ => canCheckIn(session, query['shopId'] as String),
       };
 
@@ -65,6 +77,7 @@ class LoyaltyPageCubit extends Cubit<LoyaltyPageState> {
         authorized: true,
         items: old.items,
         cursor: old.cursor,
+        count: old.count,
         loading: true,
       ),
     );
@@ -89,6 +102,7 @@ class LoyaltyPageCubit extends Cubit<LoyaltyPageState> {
             ),
           ],
           cursor: result['nextCursor'] as String?,
+          count: result['count'] as int?,
         ),
       );
     } on Exception catch (error) {

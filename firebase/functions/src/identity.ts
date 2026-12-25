@@ -96,6 +96,7 @@ export class IdentityService {
         this.event(tx, caller.uid, "customer", "CUSTOMER_REGISTERED", randomUUID(), { affectedUid: caller.uid });
       } else user = await this.access(tx, caller.uid);
       return { uid: caller.uid, deploymentId: this.deploymentId, role: user.role, status: user.status, shopIds: user.shopIds,
+        marketingEnabled: user.role === "customer" && user.marketingEnabled === true,
         profile: user.role === "customer" ? { displayName: user.displayName, phone: user.phone, phoneVerified: user.phoneVerified } : null };
     });
   }

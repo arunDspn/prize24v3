@@ -1,5 +1,9 @@
 # FRD-04: Customer Profile & QR Identity
 
+### Confirmed Phase 6 amendment — 2026-12-23
+
+Customer Following lists active followed shops and supports unfollow. A later eligible check-in reactivates an unfollowed shop (R-25). Staff promotion preserves follows and pauses marketing delivery. A Customer's announcement preference and device permission control eligible subscriptions (R-26/R-27).
+
 ### Confirmed Phase 5 amendment — 2026-12-21 (R-22/R-23/R-24)
 
 Gift definitions have unlimited availability. Physical stock counts, reservation
@@ -81,7 +85,7 @@ Customer can view their own redeemed history, whose handovers were confirmed by 
 
 ### CUS-FR-006 — Following
 
-First eligible visit creates a shop follow under FRD-06. Customer can unfollow without deleting visits or gifts. Re-follow mechanics and preservation of opt-out on later visits follow the P-17 proposal until approved.
+First eligible visit creates a shop follow under FRD-06. Customer can unfollow without deleting visits or gifts. A subsequent eligible check-in reactivates the relationship under R-25.
 
 ### CUS-FR-007 — Role Changes
 
@@ -156,6 +160,6 @@ Account/profile change audit metadata must minimize PII. No QR camera images, ra
 
 ## 8. Review Gates and Exclusions
 
-P-13, P-14, P-15, P-17, P-21, P-24 and P-25 need review. Exact UI placement is proposed; no new navigation is approved by this FRD. Excludes scanner operation, Owner/Staff management, gift mutation, provider recovery implementation and audit-log browsing.
+P-13, P-14, P-15, P-24 and P-25 retain their review status. The Phase 6 re-follow and broadcast decisions are recorded in R-25/R-27. Exact UI placement is proposed; no new navigation is approved by this FRD. Excludes scanner operation, Owner/Staff management, gift mutation, provider recovery implementation and audit-log browsing.
 
 Draft is complete for review; policy-dependent features are not implementation-ready until their decisions are approved and acceptance criteria promoted.

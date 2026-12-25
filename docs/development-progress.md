@@ -394,6 +394,55 @@ Verification:
   Owner, Staff and Customer accounts and a physical camera. Follow the
   [Phase 5 hosted runbook](../firebase/README.md#phase-5-hosted-acceptance).
 
+## Phase 6 — Followers, messaging and audit logs (implementation; hosted acceptance pending)
+
+User confirmed R-25–R-28 on 2026-12-23. A later eligible check-in reactivates an
+unfollowed shop. Staff/Owner roles pause Customer marketing and preserve follows.
+Owner broadcasts use one FCM topic per shop, immediate text up to 100/1,000
+characters and ten submissions per shop per India day. Owner audit uses India-local
+presentation and date, shop, actor and event filters with audited server CSV.
+
+Implemented:
+
+- Customer **Following**, unfollow and account marketing preference; Owner
+  paged follower list and unique active-relationship count. Reactivation uses the
+  original relationship and first-follow date in the eligible visit transaction.
+- Secure device installation ID, permission-based FCM token registration,
+  refresh, account switch, logout and role/pref lifecycle. Scheduled topic
+  reconciliation persists provider intent before subscription changes and
+  recalculates eligibility on retry. Current role and follow are checked before
+  showing the full announcement after opening the notification.
+- Owner per-shop broadcaster and history, pre-send quota/audit transaction, FCM
+  acceptance/failure/unknown result and duplicate prevention. Multibyte text
+  uses a size-bounded notification preview and the backend retains full text.
+- Owner **Audit logs** with paged chronological list, event detail, compound
+  filters and shareable server-generated CSV. Export is capped at 1,000 events
+  and 2 MB. CSV preserves integer paise, uses UTC ISO-8601 and escapes spreadsheet
+  formulas. Only allowlisted fields are shown or exported. Existing Firestore
+  rules continue to protect business collections.
+
+Verification:
+
+- All 57 Firebase backend tests pass, including six Phase 6 tests for unfollow
+  reactivation, installation synchronization, role/opt-out races, token rotation,
+  idempotent broadcasts, quota, authorization and filtered CSV escaping.
+- Flutter code generation and all 43 Home, 44 auth and 38 host tests pass.
+  Home tests cover broadcast request reconciliation, audit cursor/filter and
+  revocation handling, and role-scoped mutation controls. Workspace analysis has
+  zero errors or warnings and the same 12 informational diagnostics. Development
+  mapping validation passes.
+- Development iOS simulator build passes (Xcode 124.3 seconds). Verified the
+  built app's `prize24v3` mapping, both notification background modes and opt-in
+  auto-initialization setting. Android configuration is maintained for external
+  verification.
+- Deployed updated `identitySession` and `checkInAction`, four new callables,
+  scheduled `reconcileTopics`, and composite indexes to `prize24v3` in
+  `asia-south1`. All 14 hosted callables rejected unauthenticated requests.
+  Cloud logs show the scheduled worker running each minute. Hosted compound
+  audit/follower queries pass. The FCM API is enabled and the runtime service
+  account has subscription and send permissions. Authenticated delivery of real FCM announcements requires APNs and a signed-in physical iOS
+  device. Follow the [Phase 6 hosted runbook](../firebase/README.md#phase-6-hosted-acceptance).
+
 ## Next milestones
 
 The [remaining phase schema and implementation plan](firestore-migration-plan.md#7-future-phases) is aligned with the simplified Firestore model as of 2026-12-18.
@@ -404,7 +453,7 @@ The [remaining phase schema and implementation plan](firestore-migration-plan.md
 | 3 | Simplified catalog functions, indexes and rules deployed. Verify shop/catalog configuration, embedded milestones and bucket allocation switch through a real Owner and assigned Staff account. |
 | 4 | Shop scanner, transactional visit credit, milestone entitlements and Customer progress implemented and deployed to development. Complete authenticated hosted and physical-camera acceptance. |
 | 5 | Milestone and independent gift allocation, Customer rewards and Owner handover implemented and deployed to development. Verify authenticated hosted and physical-camera acceptance. |
-| 6 | Extend `follows` with unfollow and FCM reconciliation through protected `installations`, `topicSync` and `broadcasts`; add Owner audit browsing and CSV on the existing audit records. |
+| 6 | Followers, per-shop FCM messaging and Owner audit/CSV implemented and deployed to development. Complete real-account and physical iOS notification acceptance. |
 | 7 | Implement approved lifecycle, correction, privacy and Owner transfer workflows against the unified user and domain records. Finish white-label provisioning, release automation and operations. |
 
 Each milestone must be split into small tasks, deliver UI/backend/rules/tests together,

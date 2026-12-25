@@ -75,7 +75,7 @@ test('same bill cannot credit simultaneous different customers; same customer ca
   assert.equal(records('checkIns').length, 2);
 });
 
-test('milestone edit behind progress earns on next visit, prior snapshots remain and unfollow is preserved', async () => {
+test('milestone edit behind progress earns on next visit, prior snapshots remain and eligible check-in restores unfollowed shop', async () => {
   const { credit, store, records, nextDay } = setup();
   await credit('r1');
   nextDay();
@@ -88,7 +88,8 @@ test('milestone edit behind progress earns on next visit, prior snapshots remain
   assert.equal(third.earned.length, 2);
   assert.equal(records('milestoneEntitlements').find(e => e.milestoneId === 'first').milestoneSnapshot.visits, 1);
   assert.equal(records('milestoneEntitlements').find(e => e.milestoneId === 'later').milestoneSnapshot.revision, 2);
-  assert.equal(records('follows')[0].status, 'unfollowed');
+  assert.equal(records('follows')[0].status, 'active');
+  assert.equal(records('audit').filter(a => a.event === 'FOLLOW_REACTIVATED').length, 1);
   nextDay();
   assert.equal((await credit('r4', { billNumber: '004' })).earned.length, 0);
   assert.equal(records('shopProgress')[0].eligibleVisitCount, 4);

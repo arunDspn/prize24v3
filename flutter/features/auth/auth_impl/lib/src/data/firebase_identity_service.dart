@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:auth_api/auth_api.dart';
+import 'package:auth_impl/src/data/push_registration.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:cloud_functions/cloud_functions.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -14,6 +15,7 @@ class FirebaseIdentityService implements IdentityService {
     FirebaseAuth? auth,
     FirebaseFirestore? firestore,
     FirebaseFunctions? functions,
+    this._installationStorage,
   }) : _authOverride = auth,
        _firestoreOverride = firestore,
        _functionsOverride = functions;
@@ -21,6 +23,7 @@ class FirebaseIdentityService implements IdentityService {
   final FirebaseAuth? _authOverride;
   final FirebaseFirestore? _firestoreOverride;
   final FirebaseFunctions? _functionsOverride;
+  final InstallationIdStorage? _installationStorage;
   FirebaseAuth get _auth => _authOverride ?? FirebaseAuth.instance;
   FirebaseFirestore get _firestore =>
       _firestoreOverride ?? FirebaseFirestore.instance;
@@ -28,6 +31,19 @@ class FirebaseIdentityService implements IdentityService {
       _functionsOverride ??
       FirebaseFunctions.instanceFor(region: 'asia-south1');
   final _controller = StreamController<IdentitySession?>.broadcast();
+  late final _push = PushRegistration(
+    () => current,
+    () => _functions,
+    _installationStorage,
+  );
+  @override
+  Stream<ShopAnnouncement> get announcements => _push.announcements;
+  @override
+  Future<ShopAnnouncement?> initialAnnouncement() =>
+      _push.initialAnnouncement();
+  @override
+  Future<bool> syncNotifications({bool requestPermission = false}) =>
+      _push.synchronize(requestPermission: requestPermission);
   StreamSubscription<DocumentSnapshot<Map<String, dynamic>>>? _authorization;
   StreamSubscription<User?>? _authChanges;
   Future<void>? _googleInitialization;
@@ -145,6 +161,20 @@ class FirebaseIdentityService implements IdentityService {
                         data['phone'] != session.phone))) {
               // Hide the prior role before resolving its replacement.
               unawaited(refresh().catchError((Object _) {}));
+            } else if (session.role == IdentityRole.customer &&
+                (data['marketingEnabled'] == true) !=
+                    session.marketingEnabled) {
+              _publish(
+                IdentitySession(
+                  uid: session.uid,
+                  role: session.role,
+                  shopIds: session.shopIds,
+                  displayName: session.displayName,
+                  phone: session.phone,
+                  marketingEnabled: data['marketingEnabled'] == true,
+                ),
+              );
+              unawaited(syncNotifications());
             }
           },
           onError: (Object _) {
@@ -190,8 +220,10 @@ class FirebaseIdentityService implements IdentityService {
         shopIds: List<String>.unmodifiable(data['shopIds'] as List),
         displayName: profile?['displayName'] as String? ?? '',
         phone: profile?['phone'] as String? ?? '',
+        marketingEnabled: data['marketingEnabled'] == true,
       ),
     );
+    unawaited(syncNotifications());
   }
 
   @override
@@ -234,6 +266,7 @@ class FirebaseIdentityService implements IdentityService {
     _publish(null);
     await _authorization?.cancel();
     _authorization = null;
+    await _push.signOut();
     await _auth.signOut();
   }
 
@@ -243,6 +276,7 @@ class FirebaseIdentityService implements IdentityService {
     _epoch++;
     await _authorization?.cancel();
     await _authChanges?.cancel();
+    await _push.dispose();
     await _controller.close();
   }
 }

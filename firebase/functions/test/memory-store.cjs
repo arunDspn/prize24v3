@@ -41,6 +41,16 @@ class MemoryStore {
     this.queue = pending.catch(() => {});
     return pending;
   }
+  async count(collection, filters) { return page(this.data, collection, Infinity, undefined, filters).length; }
+  async auditPage(query, limit) {
+    const items = page(this.data, 'audit', Infinity, undefined, query.filters)
+      .filter(r => r.timestamp >= query.from && r.timestamp < query.to)
+      .sort((a, b) => b.timestamp - a.timestamp || b.id.localeCompare(a.id))
+      .filter(r => !query.cursor || r.timestamp < query.cursor.timestamp || (r.timestamp === query.cursor.timestamp && r.id < query.cursor.id))
+      .slice(0, limit);
+    this.afterList?.();
+    return structuredClone(items);
+  }
   async list(collection, limit, after, filters) {
     const items = page(this.data, collection, limit, after, filters);
     this.afterList?.();

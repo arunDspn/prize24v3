@@ -4,6 +4,8 @@ import 'package:home_impl/src/presentation/home/home_page.dart';
 import 'package:home_impl/src/presentation/home_shell_page.dart';
 import 'package:home_impl/src/presentation/loyalty/check_in_page.dart';
 import 'package:home_impl/src/presentation/loyalty/progress_page.dart';
+import 'package:home_impl/src/presentation/messaging/audit_page.dart';
+import 'package:home_impl/src/presentation/messaging/followers_page.dart';
 import 'package:home_impl/src/presentation/profile/profile_page.dart';
 import 'package:home_impl/src/presentation/rewards/gift_picker_page.dart';
 import 'package:home_impl/src/presentation/rewards/reward_lists.dart';
@@ -25,6 +27,16 @@ class HomeRouter() extends RootStackRouter {
         AutoRoute(page: ProfileRoute.page, path: 'profile'),
         AutoRoute(page: ProgressRoute.page, path: 'visits'),
         AutoRoute(page: RewardsRoute.page, path: 'rewards'),
+        AutoRoute(page: FollowingRoute.page, path: 'following'),
+        AutoRoute(
+          page: ShopMessagingRoute.page,
+          path: 'shops/:shopId/messaging',
+        ),
+        AutoRoute(
+          page: BroadcastComposerRoute.page,
+          path: 'shops/:shopId/broadcast',
+        ),
+        AutoRoute(page: AuditRoute.page, path: 'audit'),
         AutoRoute(page: GiftPickerRoute.page, path: 'shops/:shopId/gifts'),
         AutoRoute(
           page: GiftShopRoute.page,

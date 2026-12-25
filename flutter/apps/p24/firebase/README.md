@@ -78,3 +78,18 @@ establish that a physical QR scan works.
 See [backend setup](../../../../firebase/README.md) for development deployment,
 IAM-backed initial Owner provisioning, schemas and hosted acceptance checks.
 The app never self-provisions Owner and never treats a cached role as authority.
+
+## Shop announcements (Phase 6)
+
+The development app registers eligible Customer installations with
+`prize24v3` after they enable **Shop announcements** in **Following** and grant
+notification permission. iOS uses an APNs entitlement per Xcode configuration,
+background fetch, remote notifications and Firebase's APNs token association. Enable Push
+Notifications for the `com.prize24.p24.dev` App ID, use a matching provisioning
+profile and upload the APNs authentication key to the Firebase project. Keep
+key material outside the repository. Verify delivery on a physical iPhone.
+
+Android keeps the notification permission and FCM auto-init configuration in the
+shared manifest, using the existing development Firebase service file. Verify
+OS notification permission and delivery on Android externally. Native execution
+on the development machine is iOS only.

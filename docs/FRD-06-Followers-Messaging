@@ -1,5 +1,9 @@
 # FRD-06: Followers & Messaging
 
+### Confirmed Phase 6 amendment — 2026-12-23
+
+An eligible check-in reactivates an unfollowed shop (R-25). Staff and Owner roles pause Customer marketing while follower history is preserved. Returning Customers restore eligible subscriptions across their installations (R-26). Owner broadcasts use one FCM topic per active shop, immediate text with a 100-character title and 1,000-character body, and ten submitted broadcasts per shop per India calendar day. A Customer's account preference and system notification permission control delivery (R-27). Full text is stored with the broadcast. FCM carries a size-bounded notification preview and a broadcast reference. The app verifies current eligibility before opening the full announcement.
+
 **Project:** P24 — White-Label Shop Loyalty Application  
 **Technology:** Flutter, Firebase Authentication, Cloud Firestore, Firebase Cloud Messaging, Cloud Functions  
 **Version:** 1.1 — Reconciled Review Draft  
@@ -136,11 +140,7 @@ This distinction is needed to prevent later scans from being incorrectly interpr
 
 **FR-FOL-006 — Visits after unfollowing**
 
-The business has not yet confirmed whether a later check-in should automatically reactivate a previously unfollowed relationship.
-
-Recommended privacy-preserving behavior: preserve the unfollow state and do not automatically re-follow on subsequent check-ins.
-
-This behavior remains subject to confirmation.
+A later eligible check-in reactivates an unfollowed relationship, preserves its first-follow timestamp and records the reactivation (R-25). The account marketing preference remains independent of the relationship.
 
 ### 5.2 Manual Unfollow
 
@@ -179,7 +179,7 @@ If a customer is already unfollowed, subsequent requests shall not create duplic
 
 **FR-FOL-011 — Re-follow**
 
-The mechanism for re-following after a manual unfollow remains unresolved.
+A later eligible check-in reactivates the relationship (R-25).
 
 ### 5.3 Owner Follower List
 
@@ -307,7 +307,7 @@ Clients must not have permission to directly modify another customer's follower 
 
 Topic subscriptions shall be reconciled after registration updates, authentication transitions, and role transitions.
 
-**FR-TOP-007 — Staff role transition (PROPOSED P-16; KB O-10 remains OPEN)**
+**FR-TOP-007 — Staff role transition (CONFIRMED R-26)**
 
 When a Customer becomes Staff:
 
@@ -347,7 +347,7 @@ Recommended MVP fields:
 - Message title
 - Message body
 
-Exact field limits remain unresolved.
+R-27 sets a title of 1–100 characters, a body of 1–1,000 characters and ten submitted broadcasts per shop/India calendar day.
 
 **FR-MSG-004 — Send validation**
 
@@ -667,26 +667,22 @@ Remaining choices are tracked centrally. Proposed defaults below are reviewable 
 | OQ-05 | Should messages support images, links, or attachments beyond title and body? | Unresolved |
 | OQ-06 | Should scheduled messaging be supported? | Unresolved |
 | OQ-07 | How long should message and audit history be retained? | Unresolved |
-| OQ-08 | What promotional notification consent and preference requirements apply? | Unresolved |
-| OQ-09 | How can a Customer manually re-follow after unfollowing? | Unresolved |
-| OQ-10 | Should a subsequent eligible check-in ever automatically re-follow a previously unfollowed shop? | Unresolved |
-| OQ-11 | What should the maximum message title and body lengths be? | Unresolved |
+| OQ-08 | Promotional preference and OS permission | Confirmed R-27 for Phase 6 |
+| OQ-09 | How does a Customer re-follow after unfollowing? | Eligible check-in reactivation R-25 |
+| OQ-10 | Subsequent eligible check-in re-follow | Confirmed R-25 |
+| OQ-11 | Message title/body lengths | Confirmed R-27 |
 | OQ-12 | Should Customers see follower counts or broadcast history? | Unresolved |
 
-### 13.1 Proposed Completion Rules
+### 13.1 Phase 6 implementation
 
-| Register | Proposed rule; not approved |
+| Decision | Behavior |
 |---|---|
-| P-17 | Explicit unfollow persists across visits; an authenticated Customer may explicitly re-follow an existing unfollowed shop. No unsolicited re-follow and no loss of loyalty history. |
-| P-16 | Staff/Owner active roles are ineligible for customer marketing delivery; preserve relationships and reconcile every eligible installation after role changes. |
-| P-21 | Immediate text-only shop broadcast; title 1–100 and body 1–1000 characters; no attachments, scheduling, segmentation or Customer inbox for MVP. These limits are product proposals, not FCM platform maxima. |
-| P-21 | Ask for platform permission; denial does not remove follow/loyalty state. An app marketing preference controls eligible delivery. Proposed quota: 10 broadcasts/shop/day; no app-level quiet-hours scheduler for MVP. These defaults require approval. |
-| P-22 | Broadcast history visible to Owner; retain message content/status under the approved FRD-10 retention matrix; audit references/status rather than unnecessary message copies. |
-| P-25 | Following/unfollow controls inside existing Customer profile/shop-history surfaces; no public follower counts or Customer broadcast history for MVP. |
+| R-25 | Unfollow persists until a later eligible check-in reactivates the same relationship. |
+| R-26 | Staff and Owner roles pause Customer marketing across installations. |
+| R-27 | Immediate text only, one shop topic, 100/1,000-character limits, ten submissions per shop/India day and opt-in marketing preference. |
+| R-28 | Owner audit and CSV use references and outcomes. Broadcast history holds the actual message text. |
 
-Subscription synchronization is eventually consistent: opt-out or role changes can race with in-flight FCM deliveries. Reconcile desired state on every retry so stale jobs cannot resubscribe an unfollowed or ineligible installation. Follower state is not a delivery guarantee or a confidential-topic access boundary.
-
-Proposed acceptance: explicit unfollow + later eligible visit remains unfollowed; explicit re-follow restores only eligible devices; account switch removes the old account's topics; role/permission changes invalidate stale synchronization work; no raw FCM tokens enter audit/CSV. The follow/re-follow and role-pause choices await P-16/P-17 approval.
+Subscribe and unsubscribe work reconciles the current desired state after a failed or uncertain provider operation. FCM topic delivery can race with account, role and preference changes. Topics carry public announcements. The app checks current follower and marketing eligibility before displaying an in-app announcement.
 
 ## 14. Domain Dependencies
 

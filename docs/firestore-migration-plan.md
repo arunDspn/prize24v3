@@ -143,7 +143,7 @@ Implement Owner pending allocation, the independent scanner, Customer reward vie
 - Reconcile subscriptions using current user role/status, follower state and installation authority. Persist delivery intent and retry metadata before sending. FCM operations run outside business transactions.
 - Reuse `audit` and its event envelope for Owner browsing, filters, pagination and CSV exports. Document required query indexes and approved privacy/export settings. Reuse scoped `requests` for retryable business mutations.
 
-Implement first-follow visibility, unfollow, installation lifecycle, Owner messaging, audit browsing and CSV. Verify role revocation, account switching, unfollow persistence, delivery reconciliation and Owner-only broadcast/audit access. Review P-16/P-17/P-21/P-22 at their existing gates.
+Implement first-follow visibility, unfollow, installation lifecycle, Owner messaging, audit browsing and CSV. Verify role revocation, account switching, unfollow persistence, delivery reconciliation and Owner-only broadcast/audit access. R-25–R-28 confirm eligible check-in re-follow, role-based marketing pause, per-shop FCM broadcast and quota, and Owner audit filters/CSV. Retention policy remains under P-24.
 
 ### Phase 7 — Lifecycle and white-label operations
 

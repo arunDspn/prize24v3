@@ -19,6 +19,7 @@ class const RewardList({
     LoyaltyPageCubit,
   )
   recordBuilder,
+  final String? emptyMessage,
   super.key,
 }) extends StatelessWidget {
   @override
@@ -28,7 +29,10 @@ class const RewardList({
       context.read<IdentityCubit>().service,
       query,
     ),
-    child: _RewardListView(recordBuilder: recordBuilder),
+    child: _RewardListView(
+      recordBuilder: recordBuilder,
+      emptyMessage: emptyMessage,
+    ),
   );
 }
 
@@ -39,6 +43,7 @@ class const _RewardListView({
     LoyaltyPageCubit,
   )
   recordBuilder,
+  final String? emptyMessage,
 }) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
@@ -61,7 +66,7 @@ class const _RewardListView({
                   ),
                 ],
                 if (!state.loading && !state.failed && state.items.isEmpty)
-                  Text(context.homeL10n.gifts.empty),
+                  Text(emptyMessage ?? context.homeL10n.gifts.empty),
                 for (final item in state.items)
                   recordBuilder(context, item, cubit),
                 if (state.cursor != null)

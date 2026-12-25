@@ -12,6 +12,7 @@ class IdentitySession extends Equatable {
     this.shopIds = const [],
     this.displayName = '',
     this.phone = '',
+    this.marketingEnabled = false,
   });
 
   final String uid;
@@ -19,10 +20,25 @@ class IdentitySession extends Equatable {
   final List<String> shopIds;
   final String displayName;
   final String phone;
+  final bool marketingEnabled;
 
   @override
-  List<Object?> get props => [uid, role, shopIds, displayName, phone];
+  List<Object?> get props => [
+    uid,
+    role,
+    shopIds,
+    displayName,
+    phone,
+    marketingEnabled,
+  ];
 }
+
+/// A public shop announcement, delivered through FCM. No device token is exposed.
+class const ShopAnnouncement({
+  required final String shopId,
+  required final String broadcastId,
+  final bool opened = false,
+});
 
 /// Shared identity/authorization port. Provider credentials stay in the impl.
 abstract interface class IdentityService {
@@ -32,6 +48,9 @@ abstract interface class IdentityService {
   Future<bool> signIn(IdentityProvider provider);
   Future<void> refresh();
   Future<void> signOut();
+  Stream<ShopAnnouncement> get announcements;
+  Future<ShopAnnouncement?> initialAnnouncement();
+  Future<bool> syncNotifications({bool requestPermission = false});
   Future<Map<String, dynamic>> execute(
     String operation,
     Map<String, dynamic> data,

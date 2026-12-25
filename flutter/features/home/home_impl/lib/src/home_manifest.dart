@@ -27,6 +27,16 @@ class const HomeManifest()
           AutoRoute(page: ProfileRoute.page, path: 'profile'),
           AutoRoute(page: ProgressRoute.page, path: 'visits'),
           AutoRoute(page: RewardsRoute.page, path: 'rewards'),
+          AutoRoute(page: FollowingRoute.page, path: 'following'),
+          AutoRoute(
+            page: ShopMessagingRoute.page,
+            path: 'shops/:shopId/messaging',
+          ),
+          AutoRoute(
+            page: BroadcastComposerRoute.page,
+            path: 'shops/:shopId/broadcast',
+          ),
+          AutoRoute(page: AuditRoute.page, path: 'audit'),
           AutoRoute(page: GiftPickerRoute.page, path: 'shops/:shopId/gifts'),
           AutoRoute(
             page: GiftShopRoute.page,

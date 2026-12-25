@@ -69,6 +69,12 @@ class const HomePage({super.key}) extends StatelessWidget {
                       icon: const Icon(Icons.card_giftcard),
                       label: Text(context.homeL10n.gifts.myGifts),
                     ),
+                    OutlinedButton.icon(
+                      onPressed: () =>
+                          context.router.push(const FollowingRoute()),
+                      icon: const Icon(Icons.favorite_border),
+                      label: Text(context.homeL10n.messaging.following),
+                    ),
                   ] else ...[
                     Text(l10n.shops, style: context.typography.heading.h3),
                     if (session.role == IdentityRole.owner) ...[
@@ -79,6 +85,12 @@ class const HomePage({super.key}) extends StatelessWidget {
                       OutlinedButton(
                         onPressed: () => _openCatalog(context, 'libraries'),
                         child: Text(context.homeL10n.catalog.libraries),
+                      ),
+                      OutlinedButton.icon(
+                        onPressed: () =>
+                            context.router.push(const AuditRoute()),
+                        icon: const Icon(Icons.history),
+                        label: Text(context.homeL10n.audit.title),
                       ),
                     ],
                     if (state.loading) const LinearProgressIndicator(),
@@ -121,6 +133,20 @@ class const HomePage({super.key}) extends StatelessWidget {
                                   icon: const Icon(Icons.card_giftcard),
                                   label: Text(
                                     context.homeL10n.gifts.shopRewards,
+                                  ),
+                                ),
+                              if (session.role == IdentityRole.owner &&
+                                  shop['status'] == 'active')
+                                OutlinedButton.icon(
+                                  onPressed: () => context.router.push(
+                                    ShopMessagingRoute(
+                                      shopId: shop['id'] as String,
+                                      shopName: shop['name'] as String?,
+                                    ),
+                                  ),
+                                  icon: const Icon(Icons.campaign_outlined),
+                                  label: Text(
+                                    context.homeL10n.messaging.shopMessaging,
                                   ),
                                 ),
                               if (session.role == IdentityRole.owner &&

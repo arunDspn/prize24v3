@@ -3,6 +3,14 @@ import 'dart:async';
 import 'package:auth_api/auth_api.dart';
 
 class IdentityFake implements IdentityService {
+  @override
+  Stream<ShopAnnouncement> get announcements => const Stream.empty();
+  @override
+  Future<ShopAnnouncement?> initialAnnouncement() async => null;
+  @override
+  Future<bool> syncNotifications({bool requestPermission = false}) async =>
+      false;
+
   new(this.current);
   @override
   IdentitySession? current;

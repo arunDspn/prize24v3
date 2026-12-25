@@ -41,6 +41,7 @@ class _HomeShellPageState()
     with WidgetsBindingObserver {
   IdentityService? _identity;
   StreamSubscription<IdentitySession?>? _roleChanges;
+  StreamSubscription<ShopAnnouncement>? _announcements;
   IdentityRole? _lastRole;
 
   @override
@@ -73,6 +74,7 @@ class _HomeShellPageState()
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     unawaited(_roleChanges?.cancel());
+    unawaited(_announcements?.cancel());
     _isReady.dispose();
     // The container is torn down after the last lease is released.
     unawaited(_lease.release().catchError(_reportContainerError));
@@ -89,6 +91,9 @@ class _HomeShellPageState()
       final identity = _lease.get<IdentityService>();
       _identity = identity;
       _lastRole = identity.current?.role;
+      _announcements = identity.announcements.listen(
+        (message) => unawaited(_showAnnouncement(message)),
+      );
       _roleChanges = identity.changes.listen((session) {
         if (session == null) return;
         final previous = _lastRole;
@@ -119,7 +124,60 @@ class _HomeShellPageState()
     await LocaleSettings.setLocale(homeLocale);
 
     if (mounted) {
+      final firstReady = !_isReady.value;
       _isReady.value = true;
+      if (firstReady) {
+        WidgetsBinding.instance.addPostFrameCallback((_) async {
+          if (!mounted) return;
+          final message = await _identity?.initialAnnouncement();
+          if (message != null && mounted) await _showAnnouncement(message);
+        });
+      }
+    }
+  }
+
+  Future<void> _showAnnouncement(ShopAnnouncement message) async {
+    final actor = _identity?.current;
+    if (!mounted ||
+        actor?.role != IdentityRole.customer ||
+        actor?.marketingEnabled != true) {
+      return;
+    }
+    try {
+      final result = await _lease.get<LoyaltyService>().page({
+        'section': 'announcementEligibility',
+        'shopId': message.shopId,
+        'broadcastId': message.broadcastId,
+      });
+      if (!mounted ||
+          result['allowed'] != true ||
+          _identity?.current != actor) {
+        return;
+      }
+      final title = result['title'] as String;
+      final body = result['body'] as String;
+      if (message.opened) {
+        await showDialog<void>(
+          context: context,
+          builder: (_) => _AnnouncementDialog(
+            title: title,
+            body: body,
+            closeLabel: MaterialLocalizations.of(context).closeButtonLabel,
+          ),
+        );
+      } else {
+        ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+          SnackBar(
+            content: Text(
+              '$title\n$body',
+              maxLines: 3,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+        );
+      }
+    } on Exception {
+      // Announcements are public, but foreground display requires current eligibility.
     }
   }
 
@@ -185,3 +243,22 @@ void _reportContainerError(Object error, StackTrace stack) =>
     FlutterError.reportError(
       FlutterErrorDetails(exception: error, stack: stack, library: 'home_impl'),
     );
+
+class const _AnnouncementDialog({
+  required final String title,
+  required final String body,
+  required final String closeLabel,
+}) extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    scrollable: true,
+    title: Text(title),
+    content: Text(body),
+    actions: [
+      TextButton(
+        onPressed: () => Navigator.of(context).pop(),
+        child: Text(closeLabel),
+      ),
+    ],
+  );
+}

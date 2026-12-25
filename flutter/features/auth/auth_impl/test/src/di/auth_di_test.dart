@@ -99,5 +99,13 @@ class _FakeLoginRepository() implements LoginRepository {
 
 class _FakeIdentityService implements IdentityService {
   @override
+  Stream<ShopAnnouncement> get announcements => const Stream.empty();
+  @override
+  Future<ShopAnnouncement?> initialAnnouncement() async => null;
+  @override
+  Future<bool> syncNotifications({bool requestPermission = false}) async =>
+      false;
+
+  @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }

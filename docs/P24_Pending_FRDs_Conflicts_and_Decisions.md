@@ -89,6 +89,10 @@ FRD-05 describes authentication contracts but delegates operational QR onboardin
 | R-22 | Gift definitions have unlimited availability; physical stock, reservation and consumption tracking are excluded from Phase 5 | User 2026-12-21; replaces P-04; 03 |
 | R-23 | Each independent request allocates one unit, at most one per Customer/item/shop/India calendar day, enforced at commit | User 2026-12-21; resolves P-26 limit; 01/02/03/04/07/08 |
 | R-24 | Pending milestone entitlements survive library changes and select from the currently connected active library; existing allocations retain their item snapshots | User 2026-12-21; resolves P-03 settlement; 01/02/03/04/07 |
+| R-25 | An eligible check-in after unfollow reactivates that shop relationship, keeping first-follow, visit and reward history. The marketing preference continues to control delivery | User 2026-12-23; replaces P-17; 02/04/06/07 |
+| R-26 | Staff/Owner roles pause Customer marketing delivery across installations. Preserve follows and restore eligible subscriptions on return to Customer | User 2026-12-23; confirms P-16; 04/06/08 |
+| R-27 | Owner sends immediate public text broadcasts to one shop's FCM topic with title 1–100, body 1–1,000 characters and at most ten submitted broadcasts per shop/India day. Customer preference and device permission control eligibility | User 2026-12-23; confirms Phase 6 P-21; 06/07 |
+| R-28 | Owner audit uses India-local display and date, shop, actor and event filters. Server generates safe filtered CSV and audits exports | User 2026-12-23; confirms Phase 6 P-22; 07 |
 
 ### 3.1 Session Decision Evidence
 
@@ -108,8 +112,8 @@ Original C-01…C-12 IDs remain traceable. Drafted resolutions are not approvals
 
 | ID / priority | Verified issue | Disposition |
 |---|---|---|
-| C-01 / Critical | FRD-06 made Staff marketing pause binding while KB says OPEN | OPEN: preserve follows confirmed; delivery pause proposed P-16; classification corrected |
-| C-02 / High | Later check-in after unfollow | OPEN: preserve opt-out/explicit re-follow proposed P-17 |
+| C-01 / Critical | Staff marketing pause | RESOLVED R-26: preserve follows and pause delivery while Staff |
+| C-02 / High | Later check-in after unfollow | RESOLVED R-25: an eligible check-in reactivates the follow |
 | C-03 / Critical | Staff milestone vs Owner approval | RESOLVED R-07: durable pending entitlement; Owner can allocate later |
 | C-04 / High | Independent gift vs streak | RESOLVED R-08: no count/reset/milestone consumption |
 | C-05 / High | Allocated gift vs redeemed history | PARTIAL: states distinct R-11; Customer pending/available presentation P-15 |
@@ -156,13 +160,13 @@ P-04, P-05, P-06, P-07, the R-16 replacement of P-18 and the independent allocat
 | P-13 | Active Customer recipients only; reject Staff/Owner/suspended/deleting recipients and self-benefit; preserve history | PROPOSED | 02/03/04/08/10 |
 | P-14 | Editable name; optional phone verified before marked verified; phone never needed for Google/Apple or used to grant roles | PROPOSED details | 04/05 |
 | P-15 | Own pending entitlements, allocated/unredeemed items and redeemed history separated; both origins labeled | PROPOSED | 03/04 |
-| P-16 | Pause Customer marketing while Staff/Owner; preserve follows; restore eligible active follows only across installations | PROPOSED | 06/08 |
-| P-17 | Honor unfollow across visits; explicit authenticated re-follow of previously followed shop | PROPOSED | 06/04 |
+| P-16 | Pause Customer marketing while Staff/Owner; preserve follows and restore eligible subscriptions across installations | CONFIRMED R-26 | 06/08 |
+| P-17 | An eligible check-in reactivates a previously unfollowed shop | CONFIRMED R-25 (replaces explicit re-follow proposal) | 06/04 |
 | P-18 | SUPERSEDED invitation proposal. Confirmed replacement: person signs in as Customer, shows Firebase UID QR; Owner scans using Add as Staff Scanner under selected shop, activating Staff for that shop. No invitation/expiry/acceptance step | CONFIRMED R-16, user 2026-12-03 | 08/05/04/01 |
 | P-19 | Verified provider linking only; no merging by name/email; retain UID | PROPOSED details | 05/04 |
 | P-20 | Online-only check-in/allocation/handover commits; no offline business queue; reconcile uncertain request IDs | PROPOSED | 02/03/08 |
-| P-21 | Immediate text: title 1–100/body 1–1000 characters; OS permission + marketing preference; quota 10 broadcasts/shop/day; no app quiet-hours scheduler, media, scheduling or Customer inbox for MVP | PROPOSED product limits, not FCM API limits | 06 |
-| P-22 | UTC storage/local display, date/shop/actor/type filters; safe server CSV and export auditing; reference/status instead of unnecessary message/PII copies; retention under P-24 | PROPOSED details | 07/06 |
+| P-21 | Immediate text: title 1–100/body 1–1000 characters; OS permission + marketing preference; quota 10 broadcasts/shop/day; no app quiet-hours scheduler, media, scheduling or Customer inbox for MVP | CONFIRMED R-27 for Phase 6 | 06 |
+| P-22 | UTC storage/local display, date/shop/actor/type filters; safe server CSV and export auditing; reference/status instead of unnecessary message/PII copies; retention under P-24 | CONFIRMED R-28 for Phase 6; retention policy still P-24 | 07/06 |
 | P-23 | Verified trusted Owner recovery/atomic transfer; revoke old privilege and audit; outgoing account suspended pending review; no public transfer UI | PROPOSED | 09/05 |
 | P-24 | Controlled status/deletion job; Staff removal/Owner transfer or closure before identity deletion; cancel unfulfilled gifts with notice/release; approved per-class retention/anonymization/export/backup policy | PROPOSED workflow; OPEN policy inputs | 10/07/09 |
 | P-25 | Existing surfaces: Staff shops/both scanners; Customer Profile/Gifts own history/follows; Owner reward approvals/handover in shop/reward context; no new tabs/discovery/Staff history/Owner branding editor | PROPOSED placement/exclusions | 01/03/04/06/08/09 |
@@ -194,8 +198,8 @@ P-23 needs a trusted operator and accepted business-ownership evidence. P-01 nee
 | D-04 Repeat milestones | CLOSED: once/customer/shop/milestone R-05 |
 | D-05 Daily visits | CLOSED: at most one credited/customer/shop/local day R-03; second bill handling confirmed R-21/P-07 |
 | D-06 Streak expiry | No missed-day reset R-03; broader expiry P-10 |
-| D-07 Visit after unfollow | Proposed P-17 |
-| D-08 Staff notifications | Proposed P-16 |
+| D-07 Visit after unfollow | CLOSED R-25 |
+| D-08 Staff notifications | CLOSED R-26 |
 | D-09 Wrong check-in | Proposed P-09 |
 | D-10 Gift expiry | Proposed P-11 |
 | D-11 Offline | Proposed P-20 |
@@ -214,8 +218,8 @@ P-23 needs a trusted operator and accepted business-ownership evidence. P-01 nee
 | O-06 Second bill storage | CLOSED R-21/P-07 |
 | O-07 Milestone/library changes | Milestone edit adjustment/earned preservation confirmed R-18; library settlement R-24; milestone quantity policy P-08 |
 | O-08 Allocated gift visibility | Phase 5 implements own pending, allocated and redeemed reward views; P-15/P-25 |
-| O-09 Re-follow | P-17 |
-| O-10 Staff marketing | P-16 |
+| O-09 Re-follow | CLOSED R-25 |
+| O-10 Staff marketing | CLOSED R-26 |
 | O-11 Staff onboarding | CLOSED R-16; P-18 invitation defaults superseded. P-19 provider recovery remains separate |
 | O-12 Owner recovery | P-23 |
 | O-13 Offline | P-20 |
